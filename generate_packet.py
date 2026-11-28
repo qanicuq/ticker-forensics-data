@@ -359,6 +359,31 @@ def ttm_from_filing(figs, form, end, annual_rows):
         return None
     return fy + figs[ytd] - prior
 
+def basic_eps_ttm(rows, nr, read_filing):
+    """SEC's 12-month BASIC EPS. Yahoo's trailingEps can be basic, which sits well above diluted when convertible
+    notes add shares: VECO Nov 28 2026, Yahoo $0.43 = SEC basic (0.60 + 0.41 - 0.58) vs SEC diluted $0.40 (P/E 88.84
+    vs 95.5, a false 6.97% gap). Same source rule as diluted: SEC's feed, or the newest filing's own XBRL file when
+    the feed stops before it (VECO's basic feed stopped at Jun 30 2026). read_filing(accn) -> {(start, end): value}.
+    None if it can't be worked out."""
+    feed_end = max((e["end"] for e in rows if "start" in e), default="")
+    if nr and feed_end < nr["end"]:
+        return ttm_from_filing(read_filing(nr["accn"]), nr["form"], nr["end"], rows)
+    q = last_4_quarters(rows)
+    return sum(q) if q else None
+
+def pe_basic_match(cc, sec_pe_basic, limit=5):
+    """Move a P/E mismatch to matches when Yahoo's P/E is within `limit`% of SEC's basic-EPS P/E (VECO Nov 28 2026).
+    The diluted figure stays in "sec"; the basic one is added so the gap stays visible."""
+    if not isinstance(sec_pe_basic, (int, float)):
+        return
+    for e in [e for e in cc["mismatches"] if e.get("field") == "pe"]:
+        d = pct_diff(e["yfinance"], sec_pe_basic)
+        if d is not None and d <= limit:
+            cc["mismatches"].remove(e)
+            cc["matches"].append({**e, "sec_basic": sec_pe_basic, "pct_diff_basic": round2(d),
+                                  "basis": "Yahoo's 12-month EPS matches SEC's basic EPS; the diluted P/E is higher "
+                                           "because diluted EPS counts extra shares (convertible notes, options)"})
+
 def pick_revenue_tag(gaap):
     tags = [  # "Revenues" (the income statement's total) wins a tie: the contract-revenue tag can leave out
         "Revenues",  # regulated, lease or hedging revenue (e.g. OGE, NFG), which made revenue look 6-29% off
@@ -371,7 +396,7 @@ def pick_revenue_tag(gaap):
         return None
     return max(present, key=lambda t: max(e["end"] for e in gaap[t]["units"]["USD"]))
 
-sec_market_cap = sec_pe = sec_rev_sum = sec_shares_date = None
+sec_market_cap = sec_pe = sec_rev_sum = sec_shares_date = sec_pe_basic = None
 sec_q = {}  # SEC's last 4 quarters with their end dates, to roll forward with a newer earnings release
 facts = None
 try:
@@ -460,6 +485,14 @@ try:
                     eps_sum = None
                 else:
                     rev_sum = None
+    basic_rows = eps_rows("EarningsPerShareBasic")
+    if (quote_price or last_close) and basic_rows and not split_in_eps(basic_rows):
+        try:
+            b = basic_eps_ttm(basic_rows, nr, lambda accn: filing_durations(accn, ["EarningsPerShareBasic"])["EarningsPerShareBasic"])
+            if b is not None and b > 0:
+                sec_pe_basic = round2((quote_price or last_close) / b)
+        except Exception as e:
+            packet["notes"].append(f"SEC basic EPS not read ({type(e).__name__}); P/E compared with diluted EPS only")
     if eps_sum is not None and split_in_eps(eps_rows(eps_tag)):
         sec_pe = "split"
         sec_q["eps"] = None
@@ -568,6 +601,7 @@ else:
         packet["cross_check"]["matches"].append({"field": "pe", "note": "stock split inside the last 4 quarters: SEC's EPS figures mix old and new share counts, so the P/E check was skipped", "yfinance": yf_pe})
     else:
         compare_field("pe", yf_pe, sec_pe, 5)  # Yahoo and SEC EPS come from different sources; up to 5% apart is normal (JBL Nov 28 2026)
+        pe_basic_match(packet["cross_check"], sec_pe_basic)  # Yahoo may use basic EPS (VECO Nov 28 2026)
     if yf_revenue_4q is not None and len(yf_revenue_4q) < 4:
         packet["errors"].append(f"yfinance returned only {len(yf_revenue_4q)} quarters of revenue")
         yf_rev_sum = None
