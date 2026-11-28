@@ -41,9 +41,10 @@ def pct_diff(a, b):
     return abs(a - b) / abs(b) * 100
 
 def yahoo_pe(info):
-    """Yahoo's P/E worked out from Yahoo's own current price and 12-month EPS (trailingEps).
-    Yahoo's ready-made trailingPE can lag the price: JBL Nov 28 2026 had trailingPE 23.4 from the Nov 25 close
-    ($228.14 / $9.75) while the current price was $235.91, so the P/E check showed a false 3.31% gap with the same EPS.
+    """Yahoo's P/E worked out from Yahoo's own current price and 12-month EPS (trailingEps), so it always uses the
+    current price even if Yahoo's ready-made trailingPE lags it.
+    Not the cause of the JBL Nov 28 2026 gap: Yahoo's trailingEps was $10.08 vs SEC's $9.75 ($235.91 / $10.08 = 23.4
+    vs $235.91 / $9.75 = 24.2), an EPS-source difference that the 5% P/E limit in compare_field handles.
     Falls back to trailingPE when the price or EPS is missing, not a number, or not above zero."""
     price = info.get("currentPrice") or info.get("regularMarketPrice")
     try:
@@ -113,7 +114,7 @@ try:
     info = t.info or {}
     company_name = info.get("shortName") or info.get("longName") or TICKER
     yf_market_cap = round2(info.get("marketCap"))
-    yf_pe = yahoo_pe(info)  # current price / trailingEps, so a lagging trailingPE can't cause a false gap (JBL Nov 28 2026)
+    yf_pe = yahoo_pe(info)  # current price / trailingEps, so a lagging trailingPE can't cause a false gap
     # the price yfinance used for marketCap and trailingPE; the SEC checks use it too, because the daily history can
     # lag a day after the close (IMXI Nov 11 2026: history ended at Nov 10's $6.50, the quote was $6.89, so market cap
     # and P/E looked 6% apart with share counts and EPS matching)

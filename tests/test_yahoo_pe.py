@@ -1,4 +1,4 @@
-"""Yahoo P/E uses Yahoo's current price / trailingEps, not the lagging trailingPE (JBL, Nov 28 2026)."""
+"""Yahoo P/E uses Yahoo's current price / trailingEps instead of the ready-made trailingPE."""
 import ast
 from pathlib import Path
 
@@ -13,8 +13,8 @@ exec(compile(ast.Module(nodes, []), "generate_packet_parts", "exec"), ns)
 yahoo_pe = ns["yahoo_pe"]
 
 
-def test_jbl_lagging_trailing_pe_is_ignored():
-    # JBL Nov 28 2026: price $235.91, FY2026 diluted EPS $9.75, Yahoo trailingPE 23.4 from the Nov 25 close
+def test_lagging_trailing_pe_is_ignored():
+    # made-up lag case (JBL's real Yahoo data was trailingEps $10.08, trailingPE 23.4, so no lag)
     assert yahoo_pe({"currentPrice": 235.91, "trailingEps": 9.75, "trailingPE": 23.4}) == 24.2
 
 
