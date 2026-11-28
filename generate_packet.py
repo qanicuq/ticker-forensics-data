@@ -40,6 +40,20 @@ def pct_diff(a, b):
         return None
     return abs(a - b) / abs(b) * 100
 
+def yahoo_pe(info):
+    """Yahoo's P/E worked out from Yahoo's own current price and 12-month EPS (trailingEps).
+    Yahoo's ready-made trailingPE can lag the price: JBL Nov 28 2026 had trailingPE 23.4 from the Nov 25 close
+    ($228.14 / $9.75) while the current price was $235.91, so the P/E check showed a false 3.31% gap with the same EPS.
+    Falls back to trailingPE when the price or EPS is missing, not a number, or not above zero."""
+    price = info.get("currentPrice") or info.get("regularMarketPrice")
+    try:
+        price, eps = float(price), float(info.get("trailingEps"))
+    except (TypeError, ValueError):
+        return round2(info.get("trailingPE"))
+    if price > 0 and eps > 0:
+        return round2(price / eps)
+    return round2(info.get("trailingPE"))
+
 # ---------- 1. edgartools ----------
 try:
     from edgar import Company, set_identity
@@ -99,7 +113,7 @@ try:
     info = t.info or {}
     company_name = info.get("shortName") or info.get("longName") or TICKER
     yf_market_cap = round2(info.get("marketCap"))
-    yf_pe = round2(info.get("trailingPE"))
+    yf_pe = yahoo_pe(info)  # current price / trailingEps, so a lagging trailingPE can't cause a false gap (JBL Nov 28 2026)
     # the price yfinance used for marketCap and trailingPE; the SEC checks use it too, because the daily history can
     # lag a day after the close (IMXI Nov 11 2026: history ended at Nov 10's $6.50, the quote was $6.89, so market cap
     # and P/E looked 6% apart with share counts and EPS matching)
