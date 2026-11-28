@@ -118,3 +118,4 @@ date,ticker,verdict,confidence,price,entry,target,stop
 2026-11-28,TSSI,AVOID,35,4.86,,,
 2026-11-28,IESC,WATCH,35,178.64,,,56.58
 2026-11-28,NET,AVOID,55,296.79,,,
+2026-11-28,JBL,WATCH,80,235.91,214.29,273.05,184.91
