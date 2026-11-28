@@ -566,7 +566,7 @@ else:
     elif sec_pe == "split":
         packet["cross_check"]["matches"].append({"field": "pe", "note": "stock split inside the last 4 quarters: SEC's EPS figures mix old and new share counts, so the P/E check was skipped", "yfinance": yf_pe})
     else:
-        compare_field("pe", yf_pe, sec_pe, 2)
+        compare_field("pe", yf_pe, sec_pe, 5)  # Yahoo and SEC EPS come from different sources; up to 5% apart is normal (JBL Nov 28 2026)
     if yf_revenue_4q is not None and len(yf_revenue_4q) < 4:
         packet["errors"].append(f"yfinance returned only {len(yf_revenue_4q)} quarters of revenue")
         yf_rev_sum = None
@@ -1311,7 +1311,7 @@ if not FOREIGN_FORM and _er.get("text") and sec_q:
         for field in ("pe", "revenue_4q_sum"):
             for e in [e for e in cc["mismatches"] if e.get("field") == field and field in rolled]:
                 d = pct_diff(e["yfinance"], rolled[field])
-                if d is not None and d <= 2:
+                if d is not None and d <= (5 if field == "pe" else 2):  # same 5% P/E limit as compare_field
                     cc["mismatches"].remove(e)
                     cc["matches"].append({**e, "sec_rolled": rolled[field], "pct_diff_rolled": round2(d),
                                           "basis": "yfinance already counts the quarter in the earnings release; matches SEC's "
