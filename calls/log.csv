@@ -117,3 +117,4 @@ date,ticker,verdict,confidence,price,entry,target,stop
 2026-11-28,WYFI,AVOID,35,6.58,,,
 2026-11-28,TSSI,AVOID,35,4.86,,,
 2026-11-28,IESC,WATCH,35,178.64,,,56.58
+2026-11-28,NET,AVOID,55,296.79,,,
