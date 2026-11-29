@@ -129,6 +129,10 @@ def items_of(payload):
     return []
 
 
+def tt_symbol(ticker):
+    return ticker.replace("-", "/")
+
+
 def get_metrics(tickers):
     """Market metrics in groups of 50. Waits half a second between groups."""
     out = {}
@@ -166,12 +170,10 @@ def parse_time(value):
 
 
 def pick_expiration(expirations, today):
-    """Regular or Weekly expiration, 20 to 45 days out, closest to 30. Ties keep the earlier one."""
+    """Expiration 20 to 45 days out, closest to 30. Ties keep the earlier one."""
     best = None
     best_diff = 999
     for exp in expirations or []:
-        if key(exp, "expiration-type") not in ("Regular", "Weekly"):
-            continue
         exp_date = parse_date(key(exp, "expiration-date"))
         if exp_date is None:
             continue
@@ -182,23 +184,6 @@ def pick_expiration(expirations, today):
                 best_diff = diff
                 best = exp
     return best
-
-
-def iv_screen_skip(metrics_item, expiration_date, hv20):
-    """True when the Standard expiration IV / HV20 is above 0.90. No matching IV does not skip."""
-    if not isinstance(metrics_item, dict) or not hv20 or hv20 <= 0:
-        return False
-    want = str(expiration_date)[:10]
-    for iv_item in key(metrics_item, "option-expiration-implied-volatilities") or []:
-        if str(key(iv_item, "expiration-date") or "")[:10] != want:
-            continue
-        if key(iv_item, "option-chain-type") != "Standard":
-            continue
-        raw = key(iv_item, "implied-volatility")
-        if raw is None:
-            return False
-        return float(raw) / hv20 > 0.90
-    return False
 
 
 def standard_chain(payload):
@@ -384,7 +369,10 @@ def main():
     your_list = set(watch) | set(diamond)
     full = list(dict.fromkeys(sp500 + watch + diamond))  # preserve order, unique
     print(f"Universe size: {len(full)} (S&P {len(sp500)}, watch {len(watch)}, diamond {len(diamond)})")
-    metrics = get_metrics(full)
+    try:
+        metrics = get_metrics([tt_symbol(t) for t in full])
+    except Exception:
+        metrics = {}; print("market-metrics failed; using fallbacks")
 
     # Risk-free rate
     irx = yf.Ticker("^IRX")
@@ -416,6 +404,7 @@ def main():
     oi_skipped = 0
     scanned = 0
     printed_nested = False
+    printed_quote = False
 
     for ticker in full:
         scanned += 1
@@ -447,7 +436,7 @@ def main():
             hv20_ex = float(log_rets.drop(biggest).std(ddof=1) * math.sqrt(252))
 
             chain_json = tt_get(
-                "/option-chains/" + urllib.parse.quote(ticker, safe="") + "/nested", None)
+                "/option-chains/" + urllib.parse.quote(tt_symbol(ticker), safe="") + "/nested", None)
             if not printed_nested:
                 print(json.dumps(chain_json))
                 printed_nested = True
@@ -462,26 +451,23 @@ def main():
             days_to_exp = (exp_date - today_ny).days
             t_years = days_to_exp / 365.0
 
-            if iv_screen_skip(metrics.get(ticker), best_exp, hv20):
-                continue
-
             # Earnings: tastytrade future date, then tastytrade past reports, then Yahoo.
             earnings_unknown = False
             skip_earnings = False
             future_usable = False
             past_usable = False
-            mitem = metrics.get(ticker)
+            mitem = metrics.get(tt_symbol(ticker))
             earnings = key(mitem, "earnings") if mitem else None
             if isinstance(earnings, dict):
-                future_usable = True
                 ed = parse_date(key(earnings, "expected-report-date"))
+                future_usable = ed is not None
                 if ed is not None and today_ny <= ed <= exp_date:
                     skip_earnings = True
             if not skip_earnings:
                 try:
                     past_json = tt_get(
                         "/market-metrics/historic-corporate-events/earnings-reports/"
-                        + urllib.parse.quote(ticker, safe=""),
+                        + urllib.parse.quote(tt_symbol(ticker), safe=""),
                         {"start-date": (today_ny - timedelta(days=31)).isoformat()},
                     )
                     past_usable = True
@@ -493,7 +479,7 @@ def main():
                             break
                 except Exception:
                     past_usable = False
-            if not skip_earnings and not future_usable and not past_usable:
+            if not skip_earnings and (not future_usable or not past_usable):
                 try:
                     ed_df = tk.get_earnings_dates(limit=8)
                     if ed_df is None or ed_df.empty:
@@ -515,11 +501,13 @@ def main():
                 continue
             atm_strike, call_sym, put_sym = strike_hit
             quotes = tt_get("/market-data/by-type", {
-                "equity": ticker,
+                "equity": tt_symbol(ticker),
                 "equity-option": call_sym + "," + put_sym,
             })
             by_sym = index_quotes(quotes)
-            eq = find_quote(by_sym, ticker)
+            if not printed_quote:
+                print(json.dumps(quotes)); printed_quote = True
+            eq = find_quote(by_sym, tt_symbol(ticker))
             call_q = find_quote(by_sym, call_sym)
             put_q = find_quote(by_sym, put_sym)
             if eq is None or call_q is None or put_q is None:
