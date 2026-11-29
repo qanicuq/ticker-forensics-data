@@ -9,3 +9,5 @@ Cheap ratio = option-implied move ÷ the stock's actual move over the last 20 tr
 Alerts also need the ratio to stay under 0.75 with the stock's single biggest move day removed, so one news jump can't make an option look cheap.
 
 Track record: 0 alerts logged, none expired yet. Full log: cheap_options_alerts.csv
+
+Option prices, stock price and earnings dates: tastytrade. Open interest and price history: Yahoo.

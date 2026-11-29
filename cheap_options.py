@@ -7,7 +7,10 @@ import math
 import os
 import sys
 import time
-from datetime import datetime, timedelta
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -50,6 +53,236 @@ def implied_vol(spot: float, strike: float, t: float, r: float, mid: float, is_c
         else:
             low = mid_sigma
     return (low + high) / 2.0
+
+
+TT_API = "https://api.tastyworks.com"
+_token, _token_at = None, 0.0
+
+
+def tt_token():
+    """Access token from the refresh-token grant. Read scope only. Renew after 10 minutes."""
+    global _token, _token_at
+    head = {"User-Agent": "cheap-options-scan/1.0", "Content-Type": "application/json"}
+    if _token is None or time.time() - _token_at > 600:  # access tokens last 15 minutes; renew after 10
+        body = json.dumps({"grant_type": "refresh_token", "refresh_token": os.environ["TT_REFRESH_TOKEN"],
+                           "client_id": os.environ["TT_CLIENT_ID"], "client_secret": os.environ["TT_CLIENT_SECRET"],
+                           "scope": "read"}).encode()  # read only: can never trade
+        req = urllib.request.Request(TT_API + "/oauth/token", data=body, headers=head)
+        _token, _token_at = json.load(urllib.request.urlopen(req, timeout=20))["access_token"], time.time()
+    return _token
+
+
+def tt_get(path, params):
+    """GET a tastytrade path and return the parsed JSON. On HTTP 429, wait 5 seconds and retry once."""
+    url = TT_API + path
+    if params:
+        url += "?" + "&".join(
+            urllib.parse.quote(str(k), safe="") + "=" + urllib.parse.quote(str(v), safe=",")
+            for k, v in params.items()
+        )
+
+    def once():
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "cheap-options-scan/1.0",
+            "Authorization": "Bearer " + tt_token(),
+        })
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.load(resp)
+
+    try:
+        return once()
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            time.sleep(5)
+            return once()
+        raise
+
+
+def key(d, name):
+    """Read a tastytrade field. Dasherized name first, then camelCase, else None."""
+    if not isinstance(d, dict):
+        return None
+    if name in d:
+        return d[name]
+    parts = name.split("-")
+    camel = parts[0] + "".join(p[:1].upper() + p[1:] for p in parts[1:])
+    if camel in d:
+        return d[camel]
+    return None
+
+
+def items_of(payload):
+    if isinstance(payload, list):
+        return payload
+    if not isinstance(payload, dict):
+        return []
+    data = key(payload, "data")
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        items = key(data, "items")
+        if isinstance(items, list):
+            return items
+    items = key(payload, "items")
+    if isinstance(items, list):
+        return items
+    return []
+
+
+def get_metrics(tickers):
+    """Market metrics in groups of 50. Waits half a second between groups."""
+    out = {}
+    for i in range(0, len(tickers), 50):
+        if i:
+            time.sleep(0.5)
+        group = tickers[i:i + 50]
+        payload = tt_get("/market-metrics", {"symbols": ",".join(group)})
+        for item in items_of(payload):
+            sym = key(item, "symbol")
+            if sym:
+                out[sym] = item
+    return out
+
+
+def parse_date(value):
+    if value is None:
+        return None
+    try:
+        return datetime.strptime(str(value)[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def parse_time(value):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def pick_expiration(expirations, today):
+    """Regular or Weekly expiration, 20 to 45 days out, closest to 30. Ties keep the earlier one."""
+    best = None
+    best_diff = 999
+    for exp in expirations or []:
+        if key(exp, "expiration-type") not in ("Regular", "Weekly"):
+            continue
+        exp_date = parse_date(key(exp, "expiration-date"))
+        if exp_date is None:
+            continue
+        days = (exp_date - today).days
+        if 20 <= days <= 45:
+            diff = abs(days - 30)
+            if diff < best_diff:
+                best_diff = diff
+                best = exp
+    return best
+
+
+def iv_screen_skip(metrics_item, expiration_date, hv20):
+    """True when the Standard expiration IV / HV20 is above 0.90. No matching IV does not skip."""
+    if not isinstance(metrics_item, dict) or not hv20 or hv20 <= 0:
+        return False
+    want = str(expiration_date)[:10]
+    for iv_item in key(metrics_item, "option-expiration-implied-volatilities") or []:
+        if str(key(iv_item, "expiration-date") or "")[:10] != want:
+            continue
+        if key(iv_item, "option-chain-type") != "Standard":
+            continue
+        raw = key(iv_item, "implied-volatility")
+        if raw is None:
+            return False
+        return float(raw) / hv20 > 0.90
+    return False
+
+
+def standard_chain(payload):
+    for item in items_of(payload):
+        if key(item, "option-chain-type") == "Standard":
+            return item
+    return None
+
+
+def nearest_strike(strikes, price):
+    """Strike closest to price that has both a call and a put symbol."""
+    best = None
+    best_diff = None
+    for row in strikes or []:
+        call_sym = key(row, "call")
+        put_sym = key(row, "put")
+        raw = key(row, "strike-price")
+        if not call_sym or not put_sym or raw is None:
+            continue
+        try:
+            strike = float(raw)
+        except (TypeError, ValueError):
+            continue
+        diff = abs(strike - price)
+        if best_diff is None or diff < best_diff:
+            best_diff = diff
+            best = (strike, call_sym, put_sym)
+    return best
+
+
+def index_quotes(payload):
+    out = {}
+    for item in items_of(payload):
+        sym = key(item, "symbol")
+        if sym:
+            out[sym] = item
+    return out
+
+
+def find_quote(by_sym, symbol):
+    if symbol in by_sym:
+        return by_sym[symbol]
+    compact = str(symbol).replace(" ", "")
+    for sym, item in by_sym.items():
+        if str(sym).replace(" ", "") == compact:
+            return item
+    return None
+
+
+def stock_spot(item):
+    bid = float(key(item, "bid") or 0)
+    ask = float(key(item, "ask") or 0)
+    last = float(key(item, "last") or 0)
+    if bid > 0 and ask > 0:
+        return (bid + ask) / 2.0
+    return last
+
+
+def option_mid(item):
+    bid = float(key(item, "bid") or 0)
+    ask = float(key(item, "ask") or 0)
+    if bid <= 0 or ask <= 0:
+        return None
+    mid = (bid + ask) / 2.0
+    if mid <= 0 or (ask - bid) / mid > 0.10:
+        return None
+    return mid
+
+
+def row_for_strike(df, strike):
+    if df is None or getattr(df, "empty", True) or "strike" not in getattr(df, "columns", []):
+        return None
+    match = df[(df["strike"] - strike).abs() < 0.001]
+    if match.empty:
+        return None
+    return match.iloc[0]
+
+
+def quote_stale(item, now):
+    """True only when updated-at parses and is older than 30 minutes."""
+    ts = parse_time(key(item, "updated-at"))
+    if ts is None:
+        return False
+    return (now - ts).total_seconds() > 30 * 60
 
 
 def get_sp500() -> list[str]:
@@ -151,6 +384,7 @@ def main():
     your_list = set(watch) | set(diamond)
     full = list(dict.fromkeys(sp500 + watch + diamond))  # preserve order, unique
     print(f"Universe size: {len(full)} (S&P {len(sp500)}, watch {len(watch)}, diamond {len(diamond)})")
+    metrics = get_metrics(full)
 
     # Risk-free rate
     irx = yf.Ticker("^IRX")
@@ -178,7 +412,10 @@ def main():
     results = []
     errors = 0
     earnings_skipped = 0
+    stale_skipped = 0
+    oi_skipped = 0
     scanned = 0
+    printed_nested = False
 
     for ticker in full:
         scanned += 1
@@ -194,6 +431,7 @@ def main():
             spot = float(closes.iloc[-1])
             if spot < 5.0:
                 continue
+            close_px = spot
 
             # HV20
             last21 = closes.iloc[-21:]
@@ -208,80 +446,118 @@ def main():
             biggest = log_rets.abs().idxmax()
             hv20_ex = float(log_rets.drop(biggest).std(ddof=1) * math.sqrt(252))
 
-            # Expirations
-            expirations = tk.options
-            if not expirations:
+            chain_json = tt_get(
+                "/option-chains/" + urllib.parse.quote(ticker, safe="") + "/nested", None)
+            if not printed_nested:
+                print(json.dumps(chain_json))
+                printed_nested = True
+            chain = standard_chain(chain_json)
+            if chain is None:
                 continue
-            best_exp = None
-            best_diff = 999
-            for exp_str in expirations:
-                exp_date = datetime.strptime(exp_str, "%Y-%m-%d").date()
-                days = (exp_date - today_ny).days
-                if 20 <= days <= 45:
-                    diff = abs(days - 30)
-                    if diff < best_diff:
-                        best_diff = diff
-                        best_exp = exp_str
-            if best_exp is None:
+            chosen = pick_expiration(key(chain, "expirations") or [], today_ny)
+            if chosen is None:
                 continue
+            best_exp = str(key(chosen, "expiration-date"))[:10]
             exp_date = datetime.strptime(best_exp, "%Y-%m-%d").date()
             days_to_exp = (exp_date - today_ny).days
             t_years = days_to_exp / 365.0
 
-            # Earnings: skip if earnings fall anywhere from 31 days ago up to expiration.
-            # Past earnings matter: an earnings jump inside the last 20 trading days inflates HV20
-            # and makes options look falsely cheap.
+            if iv_screen_skip(metrics.get(ticker), best_exp, hv20):
+                continue
+
+            # Earnings: tastytrade future date, then tastytrade past reports, then Yahoo.
             earnings_unknown = False
             skip_earnings = False
-            try:
-                ed_df = tk.get_earnings_dates(limit=8)
-                if ed_df is None or ed_df.empty:
-                    earnings_unknown = True
-                else:
+            future_usable = False
+            past_usable = False
+            mitem = metrics.get(ticker)
+            earnings = key(mitem, "earnings") if mitem else None
+            if isinstance(earnings, dict):
+                future_usable = True
+                ed = parse_date(key(earnings, "expected-report-date"))
+                if ed is not None and today_ny <= ed <= exp_date:
+                    skip_earnings = True
+            if not skip_earnings:
+                try:
+                    past_json = tt_get(
+                        "/market-metrics/historic-corporate-events/earnings-reports/"
+                        + urllib.parse.quote(ticker, safe=""),
+                        {"start-date": (today_ny - timedelta(days=31)).isoformat()},
+                    )
+                    past_usable = True
                     window_start = today_ny - timedelta(days=31)
-                    for ts in ed_df.index:
-                        if window_start <= ts.date() <= exp_date:
+                    for ev in items_of(past_json):
+                        od = parse_date(key(ev, "occurred-date"))
+                        if od is not None and window_start <= od <= today_ny:
                             skip_earnings = True
                             break
-            except Exception:
-                earnings_unknown = True
+                except Exception:
+                    past_usable = False
+            if not skip_earnings and not future_usable and not past_usable:
+                try:
+                    ed_df = tk.get_earnings_dates(limit=8)
+                    if ed_df is None or ed_df.empty:
+                        earnings_unknown = True
+                    else:
+                        window_start = today_ny - timedelta(days=31)
+                        for ts in ed_df.index:
+                            if window_start <= ts.date() <= exp_date:
+                                skip_earnings = True
+                                break
+                except Exception:
+                    earnings_unknown = True
             if skip_earnings:
                 earnings_skipped += 1
                 continue
 
-            # Option chain
-            chain = tk.option_chain(best_exp)
-            calls = chain.calls
-            puts = chain.puts
-            if calls.empty or puts.empty:
+            strike_hit = nearest_strike(key(chosen, "strikes") or [], close_px)
+            if strike_hit is None:
+                continue
+            atm_strike, call_sym, put_sym = strike_hit
+            quotes = tt_get("/market-data/by-type", {
+                "equity": ticker,
+                "equity-option": call_sym + "," + put_sym,
+            })
+            by_sym = index_quotes(quotes)
+            eq = find_quote(by_sym, ticker)
+            call_q = find_quote(by_sym, call_sym)
+            put_q = find_quote(by_sym, put_sym)
+            if eq is None or call_q is None or put_q is None:
+                continue
+            spot = stock_spot(eq)
+            if spot < 5.0:
+                continue
+            now_utc = datetime.now(timezone.utc)
+            if quote_stale(eq, now_utc) or quote_stale(call_q, now_utc) or quote_stale(put_q, now_utc):
+                stale_skipped += 1
+                continue
+            call_mid = option_mid(call_q)
+            put_mid = option_mid(put_q)
+            if call_mid is None or put_mid is None:
                 continue
 
-            # ATM strike present in both
-            common_strikes = set(calls["strike"]) & set(puts["strike"])
-            if not common_strikes:
+            try:
+                ychain = tk.option_chain(best_exp)
+                call_row = row_for_strike(ychain.calls, atm_strike)
+                put_row = row_for_strike(ychain.puts, atm_strike)
+            except Exception:
+                oi_skipped += 1
                 continue
-            atm_strike = min(common_strikes, key=lambda k: abs(k - spot))
+            if call_row is None or put_row is None:
+                oi_skipped += 1
+                continue
 
-            call_row = calls[calls["strike"] == atm_strike].iloc[0]
-            put_row = puts[puts["strike"] == atm_strike].iloc[0]
+            def open_interest(row):
+                v = row.get("openInterest", 0)
+                try:
+                    f = float(v)
+                except (TypeError, ValueError):
+                    return 0
+                if math.isnan(f):
+                    return 0
+                return int(f)
 
-            def mid_and_quality(row):
-                bid = float(row.get("bid", 0) or 0)
-                ask = float(row.get("ask", 0) or 0)
-                oi = int(row.get("openInterest", 0) or 0)
-                if bid <= 0 or ask <= 0:
-                    return None, False
-                mid = (bid + ask) / 2.0
-                if mid <= 0:
-                    return None, False
-                spread = (ask - bid) / mid
-                if spread > 0.10 or oi < 100:
-                    return None, False
-                return mid, True
-
-            call_mid, call_ok = mid_and_quality(call_row)
-            put_mid, put_ok = mid_and_quality(put_row)
-            if not call_ok or not put_ok:
+            if open_interest(call_row) < 100 or open_interest(put_row) < 100:
                 continue
 
             # IV
@@ -316,7 +592,7 @@ def main():
             continue
 
     print(f"Scanned: {scanned}, passed: {len(results)}, errors: {errors}")
-    print(f"Skipped for earnings: {earnings_skipped}")
+    print(f"Skipped for earnings: {earnings_skipped}; stale_skipped: {stale_skipped}; oi_skipped: {oi_skipped}")
 
     if errors > len(full) / 2:
         print(f"Too many errors: {errors}")
@@ -347,10 +623,10 @@ def main():
     update_outcomes(alert_rows, today_ny)
     logged = {(r["alert_date"], r["ticker"]) for r in alert_rows}
     for r in market_hits + your_hits:
-        key = (today_ny.isoformat(), r["ticker"])
-        if key in logged:
+        seen = (today_ny.isoformat(), r["ticker"])
+        if seen in logged:
             continue
-        logged.add(key)
+        logged.add(seen)
         alert_rows.append({
             "alert_date": today_ny.isoformat(), "ticker": r["ticker"], "expiration": r["expiration"],
             "strike": r["strike"], "spot": r["spot"], "call_mid": r["call_mid"], "put_mid": r["put_mid"],
@@ -387,6 +663,10 @@ def main():
     )
     md_lines.append("")
     md_lines.append(record + " Full log: cheap_options_alerts.csv")
+    md_lines.append("")
+    md_lines.append(
+        "Option prices, stock price and earnings dates: tastytrade. Open interest and price history: Yahoo."
+    )
     with open("screens/cheap_options.md", "w") as f:
         f.write("\n".join(md_lines) + "\n")
 

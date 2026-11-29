@@ -37,6 +37,9 @@ jobs:
       - name: Run screen
         env:
           TEST_PING: ${{ github.event.inputs.test_ping == 'true' && '1' || '0' }}
+          TT_CLIENT_ID: ${{ secrets.TT_CLIENT_ID }}
+          TT_CLIENT_SECRET: ${{ secrets.TT_CLIENT_SECRET }}
+          TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
         run: python cheap_options.py
 
       - name: Commit results
