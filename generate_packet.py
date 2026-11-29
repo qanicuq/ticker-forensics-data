@@ -40,6 +40,21 @@ def pct_diff(a, b):
         return None
     return abs(a - b) / abs(b) * 100
 
+def yf_last_4_quarters(row):
+    """(newest 4 quarterly values, None), or (None, reason) when they skip a quarter. yfinance can leave a quarter
+    blank: DLR Nov 29 2026 had no Jun 30 2026 revenue, so the old .dropna().head(4) added Sep 2026 + Mar 2026 +
+    Dec 2025 + Sep 2025 = $6,749,496K against the real $7,096,302K (a false 4.89% gap). Same 300-day rule as SEC's side.
+    Fewer than 4 quarters: returned as they are (the caller reports it)."""
+    s = row.dropna()
+    s = s[sorted(s.index, key=pd.Timestamp, reverse=True)].head(4)
+    vals = [round2(v) for v in s.tolist()]
+    if len(vals) < 4:
+        return vals, None
+    dates = [pd.Timestamp(d) for d in s.index]
+    if (dates[0] - dates[-1]).days > 300:
+        return None, "skips a quarter (" + ", ".join(str(d.date()) for d in dates) + ")"
+    return vals, None
+
 def yahoo_pe(info):
     """Yahoo's P/E worked out from Yahoo's own current price and 12-month EPS (trailingEps), so it always uses the
     current price even if Yahoo's ready-made trailingPE lags it.
@@ -94,6 +109,7 @@ yf_market_cap = None
 quote_price = None
 yf_pe = None
 yf_revenue_4q = None
+yf_revenue_ttm = None  # Yahoo's own 12-month revenue, used only when its quarterly table has a hole (DLR Nov 29 2026)
 company_name = TICKER
 try:
     import yfinance as yf
@@ -135,7 +151,12 @@ try:
         if q_income is not None and not q_income.empty:
             rev_row = next((r for r in q_income.index if str(r).lower() == "total revenue"), None)
             if rev_row:
-                yf_revenue_4q = [round2(v) for v in q_income.loc[rev_row].dropna().head(4).tolist()]
+                yf_revenue_4q, yf_gap = yf_last_4_quarters(q_income.loc[rev_row])
+                if yf_gap:
+                    yf_revenue_ttm = round2(info.get("totalRevenue"))
+                    packet["notes"].append(f"yfinance's quarterly revenue {yf_gap}, so its 4 quarters were not added up; "
+                                           + (f"used Yahoo's own 12-month revenue ({yf_revenue_ttm:,.0f}) instead."
+                                              if yf_revenue_ttm else "Yahoo gave no 12-month revenue either, so this check was skipped."))
     except Exception:
         pass
 except Exception as e:
@@ -206,6 +227,10 @@ def sec_facts():
     r.raise_for_status()
     return r.json()["facts"]
 
+def use_newer_cover(feed_date, cov, cov_date):
+    """True when the newest filing's cover-page count is a real number dated after SEC's feed count (DLR Nov 29 2026)."""
+    return bool(cov) and cov > 0 and bool(cov_date) and (feed_date is None or str(cov_date) > str(feed_date))
+
 def cover_shares(accn):
     """Cover-page shares outstanding (all share classes) and its date, read from the filing's own XBRL file. SEC's
     company-facts feed leaves out per-class cover counts, so for two-class companies (SPCX, Nike) the packet fell back
@@ -273,6 +298,31 @@ if FOREIGN_FORM:
 def days(e):
     return (pd.Timestamp(e["end"]) - pd.Timestamp(e["start"])).days
 
+def fresh_start_cutoff(by_period, quarters):
+    """A company that came out of bankruptcy restarts its books ("fresh-start"): its 10-K then splits the fiscal year
+    into the old company's months and the new company's months, so there is no 12-month figure to work out the last
+    quarter from. WOLF (emerged Sep 29 2025): fiscal 2026 10-K has Jun 30-Sep 29 2025 (old) and Sep 30 2025-Jun 28 2026
+    (new, 9 months, revenue $468.3M), so Q4 = $468.3M - $168.5M - $150.2M = $149.6M.
+    Returns (new company's start, period end, period total, [keys of its quarters]) for the newest 10-K period of
+    170-349 days whose quarters run back-to-back from its start and leave exactly one quarter (80-100 days) open at
+    its end, else None. Quarters ending before that start are the old company's and must not be mixed in."""
+    best = None
+    for (start, end), e in by_period.items():
+        if not str(e.get("form", "")).startswith("10-K") or not 170 <= days(e) <= 349:
+            continue
+        if any(qe == end for (_, qe) in quarters):
+            continue
+        inside = sorted(k for k in quarters if k[0] >= start and k[1] < end)
+        if not inside or abs((pd.Timestamp(inside[0][0]) - pd.Timestamp(start)).days) > 7:
+            continue
+        if any(abs((pd.Timestamp(b[0]) - pd.Timestamp(a[1])).days - 1) > 7 for a, b in zip(inside, inside[1:])):
+            continue
+        if not 80 <= (pd.Timestamp(end) - pd.Timestamp(inside[-1][1])).days <= 100:
+            continue
+        if best is None or end > best[1]:
+            best = (start, end, e["val"], inside)
+    return best
+
 def last_4_quarters(entries, dated=False):
     """Return the 4 most recent quarterly values, deriving Q4 = annual - Q1 - Q2 - Q3.
     dated=True: [(quarter end, value)], oldest first."""
@@ -289,6 +339,11 @@ def last_4_quarters(entries, dated=False):
             inside = [v for (qs, qe), v in quarters.items() if qs >= start and qe < end]
             if len(inside) == 3 and not any(qe == end for (_, qe) in quarters):
                 quarters[(end, end)] = e["val"] - sum(inside)
+    cutoff = fresh_start_cutoff(by_period, quarters)
+    if cutoff:
+        start, end, val, inside_keys = cutoff
+        quarters = {k: v for k, v in quarters.items() if k[1] >= start}  # the old company's quarters drop out
+        quarters[(end, end)] = val - sum(quarters[k] for k in inside_keys)
     ordered = sorted(quarters.items(), key=lambda kv: kv[0][1])[-4:]
     if len(ordered) < 4:
         return None
@@ -413,7 +468,7 @@ try:
     gaap = facts.get("us-gaap", {})
     # share count: the cover-page figure, else the balance-sheet one; either is used only if it is under ~13 months
     # old (some filers stopped filing it in this form, e.g. Nike's last one is from 2015, which made market cap 74% off)
-    total_shares, stale_end = None, None
+    total_shares, stale_end, shares_accn = None, None, None
     for src in (facts.get("dei", {}).get("EntityCommonStockSharesOutstanding", {}),
                 gaap.get("CommonStockSharesOutstanding", {})):
         shares = src.get("units", {}).get("shares", [])
@@ -427,7 +482,21 @@ try:
             continue
         total_shares = sum(e["val"] for e in latest if e["end"] == latest_end)  # sums share classes
         sec_shares_date = latest_end
+        shares_accn = latest_accn
         break
+    # SEC's feed can skip the newest 10-Qs: DLR Nov 29 2026, feed's newest count 351,406,070 (Apr 29 2026, Q1 10-Q) vs
+    # the Q3 10-Q cover's 378,325,814 (Oct 27 2026), a false 9.56% market-cap gap. Read the newest filing's cover then.
+    if total_shares is not None and NEWEST_REPORT and NEWEST_REPORT["accn"] != shares_accn:
+        try:
+            cov, cov_date = cover_shares(NEWEST_REPORT["accn"])
+            if use_newer_cover(sec_shares_date, cov, cov_date):
+                packet["sec_shares_basis"] = (f"cover-page shares outstanding on {cov_date}, from the {NEWEST_REPORT['form']} "
+                                              f"for the period ending {NEWEST_REPORT['end']} (SEC's data feed's newest "
+                                              f"count is from {sec_shares_date})")
+                total_shares, sec_shares_date = cov, cov_date
+        except Exception as e:
+            packet["notes"].append(f"newest filing's cover-page share count unreadable ({type(e).__name__}); "
+                                   f"used SEC's data feed count from {sec_shares_date}")
     if total_shares is None:
         # companies with two share classes (e.g. Nike) now file the cover-page count per class, which SEC's
         # company-facts feed leaves out; the diluted weighted-average count from the newest 10-Q/10-K covers all classes
@@ -611,7 +680,9 @@ else:
     else:
         compare_field("pe", yf_pe, sec_pe, 5)  # Yahoo and SEC EPS come from different sources; up to 5% apart is normal (JBL Nov 28 2026)
         pe_basic_match(packet["cross_check"], sec_pe_basic)  # Yahoo may use basic EPS (VECO Nov 28 2026)
-    if yf_revenue_4q is not None and len(yf_revenue_4q) < 4:
+    if yf_revenue_ttm is not None:
+        yf_rev_sum = yf_revenue_ttm
+    elif yf_revenue_4q is not None and len(yf_revenue_4q) < 4:
         packet["errors"].append(f"yfinance returned only {len(yf_revenue_4q)} quarters of revenue")
         yf_rev_sum = None
     else:
