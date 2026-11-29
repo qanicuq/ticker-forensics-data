@@ -8,7 +8,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 SRC = (ROOT / "generate_packet.py").read_text()
 tree = ast.parse(SRC)
-want = {"round2", "pct_diff", "days", "last_4_quarters", "ttm_from_filing", "basic_eps_ttm", "pe_basic_match"}
+want = {"round2", "pct_diff", "days", "last_4_quarters", "ttm_from_filing", "eps_ttm_from_totals", "basic_eps_ttm", "pe_basic_match"}
 nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in want]
 ns = {"pd": pd}
 exec(compile(ast.Module(nodes, []), "generate_packet_parts", "exec"), ns)
