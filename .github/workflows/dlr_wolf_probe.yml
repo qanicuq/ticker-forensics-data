@@ -1,0 +1,51 @@
+name: DLR WOLF probe (one-off)
+
+# Test branch only: runs all tests, rebuilds the DLR and WOLF packets with the fixed code (not committed), and saves
+# a short summary to probe_results/DLR_WOLF.md on this branch. Delete this file before merging.
+on:
+  push:
+    branches: [grok-dlr-wolf-fixes]
+    paths-ignore: ["probe_results/**"]
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt pytest==8.3.3
+      - run: python -m pytest -q tests 2>&1 | tee pytest.txt
+      - name: Build DLR and WOLF packets
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          SEC_IDENTITY_EMAIL: ${{ secrets.SEC_IDENTITY_EMAIL }}
+        run: |
+          python generate_packet.py DLR
+          python generate_packet.py WOLF
+      - name: Save summary
+        run: |
+          mkdir -p probe_results
+          python - <<'PY'
+          import json
+          out = ["# DLR / WOLF probe", "", "pytest: " + open("pytest.txt").read().strip().splitlines()[-1], ""]
+          for t in ("DLR", "WOLF"):
+              d = json.load(open(f"packets/{t}.json"))
+              out += [f"## {t} (built {d.get('generated_utc')})", "```json", json.dumps({
+                  "cross_check": d.get("cross_check"), "errors": d.get("errors"), "notes": d.get("notes"),
+                  "sec_shares_basis": d.get("sec_shares_basis")}, indent=1), "```", ""]
+          open("probe_results/DLR_WOLF.md", "w").write("\n".join(out))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add probe_results
+          git commit -m "probe: DLR WOLF results [skip ci]"
+          git push
