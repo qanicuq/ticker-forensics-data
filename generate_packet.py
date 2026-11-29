@@ -368,6 +368,15 @@ def basic_eps_ttm(rows, nr, read_filing):
     feed_end = max((e["end"] for e in rows if "start" in e), default="")
     if nr and feed_end < nr["end"]:
         return ttm_from_filing(read_filing(nr["accn"]), nr["form"], nr["end"], rows)
+    # Feed is current: use the same year + year-to-date - last year-to-date rule on the feed's own figures. Adding
+    # 4 rounded quarters drifts: VECO's quarters give 0.01 - 0.01 + 0.19 + 0.22 = $0.41, the filed totals give $0.43.
+    figs = {}
+    for e in sorted((e for e in rows if "start" in e), key=lambda e: e["filed"]):
+        figs[(e["start"], e["end"])] = e["val"]  # newest filing wins
+    full_year = any(e == feed_end and 350 <= (pd.Timestamp(e) - pd.Timestamp(s)).days <= 380 for s, e in figs)
+    v = ttm_from_filing(figs, "10-K" if full_year else "10-Q", feed_end, rows)
+    if v is not None:
+        return v
     q = last_4_quarters(rows)
     return sum(q) if q else None
 
