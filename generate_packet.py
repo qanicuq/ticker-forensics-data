@@ -414,6 +414,19 @@ def ttm_from_filing(figs, form, end, annual_rows):
         return None
     return fy + figs[ytd] - prior
 
+def eps_ttm_from_totals(rows):
+    """12-month EPS from the company's own filed totals in SEC's feed: a 10-K's full year, or the last full year + this
+    year to date - last year to date. Per-share quarters don't add up when the share count moves during the year:
+    LEU Nov 29 2026, 2025 quarters 1.60 + 1.59 + 0.19 = 3.38 vs the filed 9 months 3.16, so Q4 2025 came out 0.52
+    instead of 0.74 and the 4-quarter sum gave $3.15 (P/E 27.12) vs the filed totals' $3.37 = 3.90 + 2.63 - 3.16
+    (Yahoo P/E 25.35, a false 6.53% gap). None if the totals aren't there (then the 4-quarter sum is used)."""
+    feed_end = max((e["end"] for e in rows if "start" in e), default="")
+    figs = {}
+    for e in sorted((e for e in rows if "start" in e), key=lambda e: e["filed"]):
+        figs[(e["start"], e["end"])] = e["val"]  # newest filing wins
+    full_year = any(e == feed_end and 350 <= (pd.Timestamp(e) - pd.Timestamp(s)).days <= 380 for s, e in figs)
+    return ttm_from_filing(figs, "10-K" if full_year else "10-Q", feed_end, rows)
+
 def basic_eps_ttm(rows, nr, read_filing):
     """SEC's 12-month BASIC EPS. Yahoo's trailingEps can be basic, which sits well above diluted when convertible
     notes add shares: VECO Nov 28 2026, Yahoo $0.43 = SEC basic (0.60 + 0.41 - 0.58) vs SEC diluted $0.40 (P/E 88.84
@@ -425,11 +438,7 @@ def basic_eps_ttm(rows, nr, read_filing):
         return ttm_from_filing(read_filing(nr["accn"]), nr["form"], nr["end"], rows)
     # Feed is current: use the same year + year-to-date - last year-to-date rule on the feed's own figures. Adding
     # 4 rounded quarters drifts: VECO's quarters give 0.01 - 0.01 + 0.19 + 0.22 = $0.41, the filed totals give $0.43.
-    figs = {}
-    for e in sorted((e for e in rows if "start" in e), key=lambda e: e["filed"]):
-        figs[(e["start"], e["end"])] = e["val"]  # newest filing wins
-    full_year = any(e == feed_end and 350 <= (pd.Timestamp(e) - pd.Timestamp(s)).days <= 380 for s, e in figs)
-    v = ttm_from_filing(figs, "10-K" if full_year else "10-Q", feed_end, rows)
+    v = eps_ttm_from_totals(rows)
     if v is not None:
         return v
     q = last_4_quarters(rows)
@@ -532,6 +541,10 @@ try:
                   key=lambda t: max((e["end"] for e in eps_rows(t)), default=""))
     eps = last_4_quarters(eps_rows(eps_tag))
     eps_sum = sum(eps) if eps else None
+    if eps:  # same 12 months, from the filed totals rather than adding per-share quarters (LEU Nov 29 2026)
+        eps_total = eps_ttm_from_totals(eps_rows(eps_tag))
+        if eps_total is not None:
+            eps_sum = eps_total
     rev_tag = pick_revenue_tag(gaap)
     rev_rows = gaap[rev_tag]["units"]["USD"] if rev_tag else []
     rev = last_4_quarters(rev_rows) if rev_tag else None
