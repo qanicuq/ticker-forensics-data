@@ -43,10 +43,26 @@ def test_veco_basic_from_filing_is_043():
     assert ns["round2"](38.2 / b) == 88.84
 
 
-def test_feed_used_when_not_behind():
-    nr = {"form": "10-Q", "accn": "x", "end": "2026-06-30"}
-    b = ns["basic_eps_ttm"](VECO_FEED, nr, lambda accn: (_ for _ in ()).throw(AssertionError("no filing read")))
-    assert round(b, 4) == round(0.18 + (0.60 - 0.21 - 0.20 - 0.18) - 0.01 + 0.19, 4)
+# VECO's real feed on Nov 28 2026 also has the Q3 2026 10-Q figures (filed Nov 4), so the feed is NOT behind
+VECO_FEED_CURRENT = VECO_FEED + [
+    {"start": "2025-01-01", "end": "2025-09-30", "val": 0.58, "filed": "2026-11-04"},
+    {"start": "2025-07-01", "end": "2025-09-30", "val": 0.18, "filed": "2026-11-04"},
+    {"start": "2026-01-01", "end": "2026-09-30", "val": 0.41, "filed": "2026-11-04"},
+    {"start": "2026-07-01", "end": "2026-09-30", "val": 0.22, "filed": "2026-11-04"},
+]
+NO_FILING = lambda accn: (_ for _ in ()).throw(AssertionError("no filing read"))
+
+
+def test_veco_current_feed_is_043_not_quarter_sum():
+    b = ns["basic_eps_ttm"](VECO_FEED_CURRENT, VECO_10Q, NO_FILING)
+    assert round(b, 4) == 0.43  # 0.60 + 0.41 - 0.58; adding the 4 quarters would give 0.41
+    assert ns["round2"](38.2 / b) == 88.84
+
+
+def test_feed_ending_on_full_year_uses_that_year():
+    rows = [e for e in VECO_FEED if e["end"] <= "2025-12-31"]
+    nr = {"form": "10-K", "accn": "x", "end": "2025-12-31"}
+    assert ns["basic_eps_ttm"](rows, nr, NO_FILING) == 0.60
 
 
 def test_veco_pe_moves_to_matches():
