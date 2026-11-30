@@ -1,0 +1,36 @@
+name: One-off SHOE packet rebuild (delete after use)
+
+on:
+  push:
+    branches: [rebuild-shoe]
+
+jobs:
+  packet:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+      - name: Generate packet
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          SEC_IDENTITY_EMAIL: ${{ secrets.SEC_IDENTITY_EMAIL }}
+        run: python generate_packet.py SHOE
+      - name: Commit packet to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add packets/
+          git commit -m "packet: SHOE (rebuilt on fixed P/E backup)" || echo "No changes"
+          for i in 1 2 3 4 5 6; do
+            if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
+            sleep $((i * 5))
+          done
+          exit 1
