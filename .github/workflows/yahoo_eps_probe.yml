@@ -1,0 +1,52 @@
+name: Yahoo EPS probe (one-off)
+
+# Test branch only: runs all tests, records what Yahoo gives for SHOE and JBL, rebuilds both packets with the fixed
+# code (not committed), and saves a summary to probe_results/ on this branch.
+# Delete this file and probe_yahoo_eps.py before merging.
+on:
+  push:
+    branches: [grok-yahoo-eps-fallback]
+    paths-ignore: ["probe_results/**"]
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt pytest==8.3.3
+      - run: mkdir -p probe_results
+      - run: python -m pytest -q tests 2>&1 | tee pytest.txt
+      - run: python probe_yahoo_eps.py
+      - name: Build SHOE and JBL packets
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          SEC_IDENTITY_EMAIL: ${{ secrets.SEC_IDENTITY_EMAIL }}
+        run: |
+          python generate_packet.py SHOE
+          python generate_packet.py JBL
+      - name: Save summary
+        run: |
+          python - <<'PY'
+          import json
+          out = ["# SHOE / JBL rebuild", "", "pytest: " + open("pytest.txt").read().strip().splitlines()[-1], ""]
+          for t in ("SHOE", "JBL"):
+              d = json.load(open(f"packets/{t}.json"))
+              out += [f"## {t} (built {d.get('generated_utc')})", "```json", json.dumps({
+                  "cross_check": d.get("cross_check"), "errors": d.get("errors"), "notes": d.get("notes")}, indent=1), "```", ""]
+          open("probe_results/REBUILD.md", "w").write("\n".join(out))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add probe_results
+          git commit -m "probe: Yahoo EPS results [skip ci]"
+          git push
