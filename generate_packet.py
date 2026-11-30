@@ -71,9 +71,9 @@ def yahoo_pe(info):
     return round2(info.get("trailingPE"))
 
 def yahoo_quarterly_pe(price, eps_row):
-    """Backup Yahoo P/E for when Yahoo's quote data has neither trailingEps nor trailingPE (SHOE, Nov 25 and Nov 30 2026:
-    the quote data had market cap but no EPS or P/E, so the P/E check logged "cross_check missing pe" while Webull's
-    12-month EPS $0.8824 and SEC's agreed). P/E = Yahoo's current price / the sum of Yahoo's own last 4 quarterly
+    """Backup Yahoo P/E for when Yahoo's quote data gives no usable P/E: trailingEps missing or not above zero, and no
+    trailingPE (SHOE, Nov 25 and Nov 30 2026: trailingEps missing then -0.1, trailingPE missing, so the P/E check logged
+    "cross_check missing pe" while Webull's 12-month EPS $0.8824 and SEC's agreed). P/E = Yahoo's current price / the sum of Yahoo's own last 4 quarterly
     diluted EPS, so the check stays Yahoo vs SEC. Adding 4 per-share quarters can differ a little from a 12-month total
     (LEU Nov 29 2026); the 5% P/E limit covers that. Returns (P/E, 12-month EPS), or (None, None) when the price is
     missing or not above zero, the 4 quarters are fewer than 4 or skip a quarter, or their total is not above zero."""
@@ -183,7 +183,8 @@ try:
                 yf_pe_q, yf_eps_q = yahoo_quarterly_pe(quote_price, q_income.loc[eps_row] if eps_row is not None else None)
                 if yf_pe_q is not None:
                     yf_pe = yf_pe_q
-                    packet["notes"].append(f"Yahoo's quote data had no 12-month EPS or P/E, so Yahoo's P/E was worked out from "
+                    packet["notes"].append(f"Yahoo's quote data gave no usable P/E (no 12-month EPS above zero and no ready-made P/E), "
+                                           f"so Yahoo's P/E was worked out from "
                                            f"its last 4 quarterly diluted EPS (total ${yf_eps_q:.4f}): "
                                            f"${quote_price} / ${yf_eps_q:.4f} = {yf_pe_q}.")
     except Exception:
