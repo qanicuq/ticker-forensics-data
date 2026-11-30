@@ -403,8 +403,6 @@ def main():
     stale_skipped = 0
     oi_skipped = 0
     scanned = 0
-    printed_nested = False
-    printed_quote = False
 
     for ticker in full:
         scanned += 1
@@ -437,9 +435,6 @@ def main():
 
             chain_json = tt_get(
                 "/option-chains/" + urllib.parse.quote(tt_symbol(ticker), safe="") + "/nested", None)
-            if not printed_nested:
-                print(json.dumps(chain_json))
-                printed_nested = True
             chain = standard_chain(chain_json)
             if chain is None:
                 continue
@@ -505,8 +500,6 @@ def main():
                 "equity-option": call_sym + "," + put_sym,
             })
             by_sym = index_quotes(quotes)
-            if not printed_quote:
-                print(json.dumps(quotes)); printed_quote = True
             eq = find_quote(by_sym, tt_symbol(ticker))
             call_q = find_quote(by_sym, call_sym)
             put_q = find_quote(by_sym, put_sym)
