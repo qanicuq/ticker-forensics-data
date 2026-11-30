@@ -70,6 +70,27 @@ def yahoo_pe(info):
         return round2(price / eps)
     return round2(info.get("trailingPE"))
 
+def yahoo_quarterly_pe(price, eps_row):
+    """Backup Yahoo P/E for when Yahoo's quote data has neither trailingEps nor trailingPE (SHOE, Nov 25 and Nov 30 2026:
+    the quote data had market cap but no EPS or P/E, so the P/E check logged "cross_check missing pe" while Webull's
+    12-month EPS $0.8824 and SEC's agreed). P/E = Yahoo's current price / the sum of Yahoo's own last 4 quarterly
+    diluted EPS, so the check stays Yahoo vs SEC. Adding 4 per-share quarters can differ a little from a 12-month total
+    (LEU Nov 29 2026); the 5% P/E limit covers that. Returns (P/E, 12-month EPS), or (None, None) when the price is
+    missing or not above zero, the 4 quarters are fewer than 4 or skip a quarter, or their total is not above zero."""
+    try:
+        price = float(price)
+    except (TypeError, ValueError):
+        return None, None
+    if eps_row is None or not price > 0:
+        return None, None
+    vals, gap = yf_last_4_quarters(eps_row)
+    if gap or vals is None or len(vals) < 4 or any(v is None for v in vals):
+        return None, None
+    eps = sum(vals)
+    if not eps > 0:
+        return None, None
+    return round2(price / eps), round(eps, 4)
+
 # ---------- 1. edgartools ----------
 try:
     from edgar import Company, set_identity
@@ -157,6 +178,14 @@ try:
                     packet["notes"].append(f"yfinance's quarterly revenue {yf_gap}, so its 4 quarters were not added up; "
                                            + (f"used Yahoo's own 12-month revenue ({yf_revenue_ttm:,.0f}) instead."
                                               if yf_revenue_ttm else "Yahoo gave no 12-month revenue either, so this check was skipped."))
+            if yf_pe is None:
+                eps_row = next((r for r in q_income.index if str(r).lower() == "diluted eps"), None)
+                yf_pe_q, yf_eps_q = yahoo_quarterly_pe(quote_price, q_income.loc[eps_row] if eps_row is not None else None)
+                if yf_pe_q is not None:
+                    yf_pe = yf_pe_q
+                    packet["notes"].append(f"Yahoo's quote data had no 12-month EPS or P/E, so Yahoo's P/E was worked out from "
+                                           f"its last 4 quarterly diluted EPS (total ${yf_eps_q:.4f}): "
+                                           f"${quote_price} / ${yf_eps_q:.4f} = {yf_pe_q}.")
     except Exception:
         pass
 except Exception as e:
