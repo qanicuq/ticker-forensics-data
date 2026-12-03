@@ -51,6 +51,58 @@
     "HRMY",
     "ETD"
    ]
+  },
+  {
+   "start": "2026-12-03",
+   "method": "new",
+   "tickers": [
+    "WETH",
+    "IMXI",
+    "SD",
+    "INVA",
+    "YELP",
+    "LZB",
+    "PRDO",
+    "RCMT",
+    "SHOE",
+    "HDSN",
+    "SIGA",
+    "USNA",
+    "UVV",
+    "ORGO",
+    "RES",
+    "ETD",
+    "BXC",
+    "PLAB",
+    "LFVN",
+    "KMT"
+   ]
+  },
+  {
+   "start": "2026-12-03",
+   "method": "old",
+   "tickers": [
+    "HDSN",
+    "SHOE",
+    "WETH",
+    "USNA",
+    "UVV",
+    "SIGA",
+    "RES",
+    "PLAB",
+    "BXC",
+    "SD",
+    "IMXI",
+    "ORGO",
+    "LFVN",
+    "ETD",
+    "KMT",
+    "INVA",
+    "MLR",
+    "SCSC",
+    "VTSI",
+    "YELP"
+   ]
   }
  ],
  "versions_tried": 2,
