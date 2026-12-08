@@ -1,14 +1,13 @@
 # Diamond Finder
 
-Run: Fri Dec 04, 2026 11:44 PM New York time. Prices are the last close from yfinance; fundamentals are from SEC filings. **These are stocks to research, not buys.** Run the interesting ones through Ticker Forensics.
+Run: Tue Dec 08, 2026 03:36 AM New York time. Prices are the last close from yfinance; fundamentals are from SEC filings. **These are stocks to research, not buys.** Run the interesting ones through Ticker Forensics.
 
-**29 of 6007** companies passed every test. Top 25 below, best first.
+**29 of 6009** companies passed every test. Top 25 below, best first.
 
-## Changes since Thursday's run
+## Changes since Friday's run
 
-- New: TRAK
-- Dropped: RCMT (no longer passes)
-- 1 new Form 10 filing(s): Motion Holding Company, Inc.
+- New: RCMT
+- Dropped: LPG (no longer passes)
 
 ## Shortlist
 
@@ -18,55 +17,54 @@ Hover over (or tap) the ⓘ next to a column title to see what it means. Full gu
 
 | #<sup>[ⓘ](#column-guide "Rank. 1 = best. Ranked on four things with equal weight: cheapest on 3-year average earnings, cheapest against tangible book, cheapest on 3-year average operating cash flow, and most liquid assets for the price.")</sup> | Ticker<sup>[ⓘ](#column-guide "Stock symbol.")</sup> | Company<sup>[ⓘ](#column-guide "Company name as filed with the SEC.")</sup> | Price<sup>[ⓘ](#column-guide "Last closing price (yfinance).")</sup> | Mkt cap<sup>[ⓘ](#column-guide "Market cap: price × the share count in SEC filings. Must be under $2B.")</sup> | P/E (3-yr)<sup>[ⓘ](#column-guide "Price ÷ average yearly profit over the last 3 years. Lower = cheaper. Must be 15 or less to make the list.")</sup> | P/B<sup>[ⓘ](#column-guide "Price ÷ book value (assets minus all liabilities). Under 1 = priced below book. The ranking uses tangible book (book minus goodwill and intangibles).")</sup> | P/CF (3-yr)<sup>[ⓘ](#column-guide "Price ÷ average yearly operating cash flow over the last 3 years. Lower = cheaper (Dreman). n/a = cash flow missing or negative.")</sup> | P/E × P/B<sup>[ⓘ](#column-guide "Graham's combined cheapness test: P/E (3-yr) × P/B should be 22.5 or less. ✅ = passes. The number is the result.")</sup> | Graham<sup>[ⓘ](#column-guide "How many of Graham's 7 enterprising-investor tests it passes (SKILL.md section 3).")</sup> | Net-net<sup>[ⓘ](#column-guide "✅ = market cap at or below 2/3 of net current assets (current assets minus all liabilities): Graham's deepest bargain.")</sup> | 52-wk low<sup>[ⓘ](#column-guide "How far the price is above its lowest price in the past year. ✅ = within 10% (Dreman and Neff hunt among recent losers). n/a = listed under a year.")</sup> | Neff<sup>[ⓘ](#column-guide "Neff ratio = (yearly growth of total earnings over the last 5 annual reports % + dividend yield %) ÷ P/E on the latest year. Higher is better; Neff wanted about twice the market's ratio. Uses total earnings, not per-share, so buybacks or new shares can make it a little off.")</sup> | Red flags<sup>[ⓘ](#column-guide "Number of quick forensic warnings (SKILL.md section 4); details below the tables. A flag means look harder, not automatically avoid.")</sup> |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | **WETH** | Wetouch Technology Inc. | $0.83 | $37.09M | 5.2 | 0.19 | 5.3 | ✅ 1.0 | 5/7 | ✅ | +28.5% | -3.84 | none |
-| 2 | **IMXI** | International Money Express, Inc. | $5.48 | $165.60M | 3.3 | 0.94 | 2.1 | ✅ 3.1 | 4/7 | — | +14.2% | -1.7 | none |
-| 3 | **SD** | SANDRIDGE ENERGY INC | $12.19 | $452.34M | 7.0 | 0.79 | 4.7 | ✅ 5.6 | 6/7 | — | ✅ +5.7% | -1.31 | none |
-| 4 | **INVA** | Innoviva, Inc. | $19.10 | $1.36B | 8.6 | 1.19 | 7.7 | ✅ 10.2 | 4/7 | — | ✅ +5.0% | -1.48 | none |
-| 5 | **YELP** | YELP INC | $19.34 | $1.05B | 8.4 | 1.57 | 3.3 | ✅ 13.1 | 5/7 | — | +12.0% | 5.31 | none |
-| 6 | **LZB** | LA-Z-BOY INC | $27.09 | $1.06B | 9.8 | 1.05 | 5.8 | ✅ 10.3 | 4/7 | — | ✅ +1.4% | -0.54 | none |
-| 7 | **PRDO** | PERDOCEO EDUCATION Corp | $27.97 | $1.73B | 11.4 | 1.66 | 10.4 | ✅ 18.9 | 4/7 | — | ✅ +6.6% | 0.91 | none |
-| 8 | **TRAK** | ReposiTrak, Inc. | $5.60 | $101.95M | 14.9 | 1.91 | 13.0 | ❌ 28.4 | 5/7 | — | ✅ +1.1% | 1.4 | none |
+| 1 | **WETH** | Wetouch Technology Inc. | $0.79 | $35.22M | 4.9 | 0.18 | 5.0 | ✅ 0.9 | 5/7 | ✅ | +22.0% | -4.04 | none |
+| 2 | **IMXI** | International Money Express, Inc. | $5.26 | $159.11M | 3.2 | 0.91 | 2.0 | ✅ 2.9 | 4/7 | — | ✅ +9.7% | -1.77 | none |
+| 3 | **SD** | SANDRIDGE ENERGY INC | $12.12 | $449.74M | 7.0 | 0.79 | 4.7 | ✅ 5.5 | 6/7 | — | ✅ +5.1% | -1.31 | none |
+| 4 | **INVA** | Innoviva, Inc. | $18.69 | $1.33B | 8.4 | 1.17 | 7.6 | ✅ 9.8 | 4/7 | — | ✅ +2.7% | -1.51 | none |
+| 5 | **YELP** | YELP INC | $19.39 | $1.06B | 8.4 | 1.57 | 3.3 | ✅ 13.2 | 5/7 | — | +12.3% | 5.29 | none |
+| 6 | **LZB** | LA-Z-BOY INC | $27.94 | $1.09B | 10.1 | 1.08 | 5.9 | ✅ 10.9 | 4/7 | — | ✅ +4.6% | -0.54 | none |
+| 7 | **PRDO** | PERDOCEO EDUCATION Corp | $27.91 | $1.73B | 11.4 | 1.65 | 10.4 | ✅ 18.8 | 4/7 | — | ✅ +6.4% | 0.91 | none |
+| 8 | **TRAK** | ReposiTrak, Inc. | $5.60 | $101.95M | 14.9 | 1.91 | 13.0 | ❌ 28.4 | 5/7 | — | ✅ +2.6% | 1.4 | none |
+| 9 | **RCMT** | RCM TECHNOLOGIES, INC. | $31.89 | $227.41M | 14.7 | 4.29 | 18.1 | ❌ 63.0 | 4/7 | — | +84.8% | 0.75 | none |
 
 ### With red flags (look harder)
 
 | #<sup>[ⓘ](#column-guide "Rank. 1 = best. Ranked on four things with equal weight: cheapest on 3-year average earnings, cheapest against tangible book, cheapest on 3-year average operating cash flow, and most liquid assets for the price.")</sup> | Ticker<sup>[ⓘ](#column-guide "Stock symbol.")</sup> | Company<sup>[ⓘ](#column-guide "Company name as filed with the SEC.")</sup> | Price<sup>[ⓘ](#column-guide "Last closing price (yfinance).")</sup> | Mkt cap<sup>[ⓘ](#column-guide "Market cap: price × the share count in SEC filings. Must be under $2B.")</sup> | P/E (3-yr)<sup>[ⓘ](#column-guide "Price ÷ average yearly profit over the last 3 years. Lower = cheaper. Must be 15 or less to make the list.")</sup> | P/B<sup>[ⓘ](#column-guide "Price ÷ book value (assets minus all liabilities). Under 1 = priced below book. The ranking uses tangible book (book minus goodwill and intangibles).")</sup> | P/CF (3-yr)<sup>[ⓘ](#column-guide "Price ÷ average yearly operating cash flow over the last 3 years. Lower = cheaper (Dreman). n/a = cash flow missing or negative.")</sup> | P/E × P/B<sup>[ⓘ](#column-guide "Graham's combined cheapness test: P/E (3-yr) × P/B should be 22.5 or less. ✅ = passes. The number is the result.")</sup> | Graham<sup>[ⓘ](#column-guide "How many of Graham's 7 enterprising-investor tests it passes (SKILL.md section 3).")</sup> | Net-net<sup>[ⓘ](#column-guide "✅ = market cap at or below 2/3 of net current assets (current assets minus all liabilities): Graham's deepest bargain.")</sup> | 52-wk low<sup>[ⓘ](#column-guide "How far the price is above its lowest price in the past year. ✅ = within 10% (Dreman and Neff hunt among recent losers). n/a = listed under a year.")</sup> | Neff<sup>[ⓘ](#column-guide "Neff ratio = (yearly growth of total earnings over the last 5 annual reports % + dividend yield %) ÷ P/E on the latest year. Higher is better; Neff wanted about twice the market's ratio. Uses total earnings, not per-share, so buybacks or new shares can make it a little off.")</sup> | Red flags<sup>[ⓘ](#column-guide "Number of quick forensic warnings (SKILL.md section 4); details below the tables. A flag means look harder, not automatically avoid.")</sup> |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 9 | **SHOE** | SHOE STATION GROUP INC | $10.39 | $282.44M | 4.2 | 0.42 | 2.9 | ✅ 1.8 | 6/7 | — | ✅ +1.9% | -3.3 | [⚠️ 2](#red-flag-details) |
-| 10 | **HDSN** | HUDSON TECHNOLOGIES INC | $4.13 | $173.83M | 5.6 | 0.71 | 3.5 | ✅ 4.0 | 4/7 | — | ✅ +5.9% | -1.46 | [⚠️ 3](#red-flag-details) |
-| 11 | **SIGA** | SIGA TECHNOLOGIES INC | $2.91 | $209.10M | 4.2 | 1.28 | 3.4 | ✅ 5.3 | 5/7 | — | +27.6% | -0.37 | [⚠️ 2](#red-flag-details) |
-| 12 | **USNA** | USANA HEALTH SCIENCES INC | $13.70 | $253.30M | 6.5 | 0.48 | 4.9 | ✅ 3.1 | 4/7 | — | +14.7% | -1.91 | [⚠️ 2](#red-flag-details) |
-| 13 | **UVV** | UNIVERSAL CORP | $36.26 | $903.85M | 11.0 | 0.65 | 7.1 | ✅ 7.1 | 5/7 | — | +15.7% | -0.46 | [⚠️ 1](#red-flag-details) |
-| 14 | **RES** | RPC INC | $5.44 | $1.21B | 11.3 | 1.13 | 3.8 | ✅ 12.8 | 5/7 | — | +13.8% | 1.28 | [⚠️ 1](#red-flag-details) |
-| 15 | **ORGO** | Organogenesis Holdings Inc. | $0.85 | $109.94M | 7.7 | 0.92 | 9.5 | ✅ 7.1 | 4/7 | — | +16.0% | -7.01 | [⚠️ 2](#red-flag-details) |
-| 16 | **PLAB** | PHOTRONICS INC | $26.33 | $1.55B | 11.9 | 1.21 | 5.7 | ✅ 14.4 | 4/7 | — | +14.0% | 2.22 | [⚠️ 1](#red-flag-details) |
-| 17 | **BXC** | BlueLinx Holdings Inc. | $59.77 | $470.06M | 13.8 | 0.75 | 3.1 | ✅ 10.4 | 4/7 | — | +33.5% | -0.04 | [⚠️ 1](#red-flag-details) |
-| 18 | **ETD** | ETHAN ALLEN INTERIORS INC | $14.37 | $362.19M | 7.0 | 0.95 | 5.6 | ✅ 6.7 | 5/7 | — | ✅ +3.9% | -0.92 | [⚠️ 1](#red-flag-details) |
-| 19 | **LFVN** | Lifevantage Corp | $3.95 | $50.09M | 8.4 | 1.51 | 4.4 | ✅ 12.7 | 5/7 | — | ✅ +4.8% | 1.78 | [⚠️ 1](#red-flag-details) |
-| 20 | **KMT** | KENNAMETAL INC | $22.76 | $1.75B | 9.7 | 0.96 | 10.9 | ✅ 9.3 | 7/7 | — | ✅ +7.5% | 5.37 | [⚠️ 2](#red-flag-details) |
-| 21 | **MLR** | MILLER INDUSTRIES INC | $46.16 | $521.78M | 10.8 | 1.24 | 12.4 | ✅ 13.4 | 5/7 | — | +27.4% | 0.48 | [⚠️ 1](#red-flag-details) |
-| 22 | **VTSI** | VirTra, Inc | $4.03 | $45.80M | 13.4 | 0.99 | 11.0 | ✅ 13.2 | 4/7 | — | +66.5% | -0.25 | [⚠️ 1](#red-flag-details) |
-| 23 | **SCSC** | SCANSOURCE, INC. | $43.57 | $885.56M | 11.7 | 0.97 | 4.4 | ✅ 11.3 | 3/7 | — | +29.1% | -0.26 | [⚠️ 1](#red-flag-details) |
-| 24 | **LPG** | DORIAN LPG LTD. | $46.42 | $1.99B | 10.1 | 1.41 | 7.8 | ✅ 14.3 | 5/7 | — | +95.4% | 3.24 | [⚠️ 1](#red-flag-details) |
-| 25 | **RAVE** | RAVE RESTAURANT GROUP, INC. | $2.25 | $32.07M | 11.9 | 1.78 | 9.8 | ✅ 21.2 | 3/7 | — | +18.4% | -2.03 | [⚠️ 1](#red-flag-details) |
+| 10 | **SHOE** | SHOE STATION GROUP INC | $10.07 | $273.74M | 4.1 | 0.4 | 2.8 | ✅ 1.7 | 6/7 | — | ✅ +1.0% | -3.37 | [⚠️ 2](#red-flag-details) |
+| 11 | **HDSN** | HUDSON TECHNOLOGIES INC | $4.03 | $169.62M | 5.5 | 0.69 | 3.5 | ✅ 3.8 | 4/7 | — | ✅ +3.3% | -1.5 | [⚠️ 3](#red-flag-details) |
+| 12 | **SIGA** | SIGA TECHNOLOGIES INC | $2.96 | $212.69M | 4.2 | 1.3 | 3.4 | ✅ 5.5 | 4/7 | — | +29.8% | -0.4 | [⚠️ 2](#red-flag-details) |
+| 13 | **USNA** | USANA HEALTH SCIENCES INC | $15.15 | $280.10M | 7.2 | 0.53 | 5.5 | ✅ 3.8 | 4/7 | — | +26.9% | -1.72 | [⚠️ 2](#red-flag-details) |
+| 14 | **UVV** | UNIVERSAL CORP | $35.14 | $875.94M | 10.6 | 0.63 | 6.9 | ✅ 6.7 | 5/7 | — | +12.2% | -0.46 | [⚠️ 1](#red-flag-details) |
+| 15 | **ORGO** | Organogenesis Holdings Inc. | $0.80 | $104.10M | 7.3 | 0.87 | 9.0 | ✅ 6.3 | 5/7 | — | ✅ +9.9% | -7.41 | [⚠️ 2](#red-flag-details) |
+| 16 | **PLAB** | PHOTRONICS INC | $25.04 | $1.48B | 11.3 | 1.15 | 5.5 | ✅ 13.0 | 5/7 | — | ✅ +8.4% | 2.33 | [⚠️ 1](#red-flag-details) |
+| 17 | **RES** | RPC INC | $5.36 | $1.19B | 11.2 | 1.11 | 3.8 | ✅ 12.4 | 5/7 | — | +12.1% | 1.3 | [⚠️ 1](#red-flag-details) |
+| 18 | **BXC** | BlueLinx Holdings Inc. | $58.08 | $456.77M | 13.5 | 0.73 | 3.0 | ✅ 9.8 | 4/7 | — | +29.7% | -0.04 | [⚠️ 1](#red-flag-details) |
+| 19 | **ETD** | ETHAN ALLEN INTERIORS INC | $14.52 | $365.97M | 7.1 | 0.96 | 5.6 | ✅ 6.8 | 5/7 | — | ✅ +5.0% | -0.93 | [⚠️ 1](#red-flag-details) |
+| 20 | **LFVN** | Lifevantage Corp | $3.60 | $45.66M | 7.7 | 1.37 | 4.0 | ✅ 10.6 | 5/7 | — | ✅ +2.6% | 2.01 | [⚠️ 1](#red-flag-details) |
+| 21 | **KMT** | KENNAMETAL INC | $21.80 | $1.68B | 9.2 | 0.92 | 10.5 | ✅ 8.5 | 7/7 | — | ✅ +3.0% | 5.64 | [⚠️ 2](#red-flag-details) |
+| 22 | **MLR** | MILLER INDUSTRIES INC | $45.01 | $508.78M | 10.5 | 1.21 | 12.1 | ✅ 12.7 | 5/7 | — | +24.2% | 0.49 | [⚠️ 1](#red-flag-details) |
+| 23 | **VTSI** | VirTra, Inc | $4.03 | $45.80M | 13.4 | 0.99 | 11.0 | ✅ 13.2 | 4/7 | — | +66.5% | -0.25 | [⚠️ 1](#red-flag-details) |
+| 24 | **SCSC** | SCANSOURCE, INC. | $43.66 | $887.39M | 11.7 | 0.97 | 4.4 | ✅ 11.3 | 3/7 | — | +29.3% | -0.26 | [⚠️ 1](#red-flag-details) |
+| 25 | **RAVE** | RAVE RESTAURANT GROUP, INC. | $2.20 | $31.36M | 11.7 | 1.74 | 9.6 | ✅ 20.3 | 3/7 | — | +15.8% | -2.07 | [⚠️ 1](#red-flag-details) |
 
 ## Red flag details
 
-- **SHOE** (#9): last-12-month earnings down 53% from last annual report; inventory +14% vs sales -6%
-- **HDSN** (#10): losing money over the last 12 months; receivables +25% vs sales +4%; inventory +41% vs sales +4%
-- **SIGA** (#11): last-12-month earnings down 97% from last annual report; inventory -1% vs sales -32%
-- **USNA** (#12): losing money over the last 12 months; inventory +47% vs sales +8%
-- **UVV** (#13): losing money over the last 12 months
-- **RES** (#14): losing money over the last 12 months
+- **SHOE** (#10): last-12-month earnings down 53% from last annual report; inventory +14% vs sales -6%
+- **HDSN** (#11): losing money over the last 12 months; receivables +25% vs sales +4%; inventory +41% vs sales +4%
+- **SIGA** (#12): last-12-month earnings down 97% from last annual report; inventory -1% vs sales -32%
+- **USNA** (#13): losing money over the last 12 months; inventory +47% vs sales +8%
+- **UVV** (#14): losing money over the last 12 months
 - **ORGO** (#15): losing money over the last 12 months; receivables +98% vs sales +17%
 - **PLAB** (#16): inventory +9% vs sales -2%
-- **BXC** (#17): losing money over the last 12 months
-- **ETD** (#18): inventory +5% vs sales -6%
-- **LFVN** (#19): receivables -9% vs sales -20%
-- **KMT** (#20): receivables +38% vs sales +20%; inventory +106% vs sales +20%
-- **MLR** (#21): inventory -1% vs sales -37%
-- **VTSI** (#22): losing money over the last 12 months
-- **SCSC** (#23): receivables +21% vs sales +6%
-- **LPG** (#24): receivables +50% vs sales +36%
+- **RES** (#17): losing money over the last 12 months
+- **BXC** (#18): losing money over the last 12 months
+- **ETD** (#19): inventory +5% vs sales -6%
+- **LFVN** (#20): receivables -9% vs sales -20%
+- **KMT** (#21): receivables +38% vs sales +20%; inventory +106% vs sales +20%
+- **MLR** (#22): inventory -1% vs sales -37%
+- **VTSI** (#23): losing money over the last 12 months
+- **SCSC** (#24): receivables +21% vs sales +6%
 - **RAVE** (#25): receivables +23% vs sales +7%
 
 ## Column guide
@@ -104,17 +102,17 @@ The SEC has no current company-wide share count for these (usually because they 
 
 ## Why other companies were left out
 
-- a loss in the last 5 years: 2091
-- under 5 years of annual reports: 1693
-- not US GAAP (foreign filer): 610
+- a loss in the last 5 years: 2092
+- under 5 years of annual reports: 1697
+- not US GAAP (foreign filer): 620
 - no current assets/liabilities (banks, insurers, REITs): 452
 - current ratio under 1.5: 427
-- market cap over $2B: 176
+- market cap over $2B: 177
 - debt over 110% of net current assets: 163
-- no SEC company facts (often foreign filers): 149
-- P/E over 15 on 3-yr average earnings: 60
+- no SEC company facts (often foreign filers): 136
+- P/E over 15 on 3-yr average earnings: 58
 - gap in annual reports: 39
-- average volume under 50K shares: 23
+- average volume under 50K shares: 24
 - missing total liabilities or equity: 21
 - no recent annual report: 19
 - balance sheet out of date: 12
