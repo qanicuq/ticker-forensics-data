@@ -3,8 +3,8 @@ name: Recession check
 # Daily check of recession signals. Pushes only when something changes, plus a Monday summary.
 
 on:
-  schedule:
-    - cron: "23 18 * * 1-5"   # 18:23 UTC = 1:23 PM New York in winter (2:23 PM in summer time)
+  # Started by cron-job.org job "Recession Alert (weekdays 1:23 PM NY)", weekdays 1:23 PM New York time (Dec 11 2026),
+  # not GitHub's own scheduler, which was starting runs hours late or skipping them.
   workflow_dispatch:
     inputs:
       summary:

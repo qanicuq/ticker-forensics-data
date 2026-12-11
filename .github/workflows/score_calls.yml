@@ -1,9 +1,8 @@
 name: Past Calls Report Card
 
 on:
-  schedule:
-    # 14:17 UTC Saturday = 10:17 AM New York (9:17 AM in winter).
-    - cron: "17 14 * * 6"
+  # Started by cron-job.org job "Score calls (Sat 9:17 AM NY)", Saturdays 9:17 AM New York time (Dec 11 2026),
+  # not GitHub's own scheduler, which was starting runs hours late or skipping them.
   workflow_dispatch:
 
 concurrency:

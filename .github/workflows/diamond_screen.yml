@@ -6,8 +6,8 @@ name: Diamond Screen
 # and you read it in the evening and decide calmly before the next open.
 
 on:
-  schedule:
-    - cron: "45 23 * * 1,3,5"   # 23:45 UTC = 6:45 PM New York in winter (7:45 PM in summer time)
+  # Started by cron-job.org job "Diamond Screen (Mon/Wed/Fri 6:45 PM NY)", Mon/Wed/Fri 6:45 PM New York time (Dec 11 2026),
+  # not GitHub's own scheduler, which was starting runs hours late or skipping them.
   workflow_dispatch:
 
 concurrency:
