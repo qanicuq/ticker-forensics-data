@@ -22,7 +22,7 @@ jobs:
         env:
           FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
           SEC_IDENTITY_EMAIL: ${{ secrets.SEC_IDENTITY_EMAIL }}
-        run: python tools/fmp_diamond_test.py
+        run: PYTHONPATH=. python tools/fmp_diamond_test.py
       - name: Commit
         if: always()
         run: |
