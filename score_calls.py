@@ -9,6 +9,8 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import yfinance as yf
 
+from fmp_prices import fmp_bars
+
 LOG_PATH = "calls/log.csv"
 OUT_PATH = "calls/scorecard.md"
 HORIZONS = (30, 90, 180)
@@ -111,10 +113,13 @@ def closes_from_download(frame):
 
 
 def download_closes(ticker, start):
-    try:
-        frame = yf.download(ticker, start=start, auto_adjust=True, progress=False)
-    except Exception:
-        return None
+    """FMP first, Yahoo (yfinance) as the backup (Dec 12 2026)."""
+    frame = fmp_bars(ticker, start, adjusted=True)
+    if frame is None:
+        try:
+            frame = yf.download(ticker, start=start, auto_adjust=True, progress=False)
+        except Exception:
+            return None
     return closes_from_download(frame)
 
 

@@ -31,14 +31,30 @@ VERSIONS_TRIED = 2  # old and new ranking; add 1 every time the ranking rules ch
 
 
 def get_closes(tickers, start):
-    """Daily closes adjusted for splits and dividends, as a DataFrame (dates x tickers)."""
-    import yfinance as yf
-    data = yf.download(sorted(set(tickers)), start=start, interval="1d", auto_adjust=True,
-                       group_by="column", threads=True, progress=False)
-    closes = data["Close"]
-    if not hasattr(closes, "columns"):  # one ticker only
-        closes = closes.to_frame(sorted(set(tickers))[0])
-    return closes
+    """Daily closes adjusted for splits and dividends, as a DataFrame (dates x tickers).
+    FMP first; tickers FMP can't give come from Yahoo (yfinance) as the backup (Dec 12 2026)."""
+    import pandas as pd
+    from fmp_prices import fmp_bars
+    tickers = sorted(set(tickers))
+    cols, missing = {}, []
+    for t in tickers:
+        bars = fmp_bars(t, start, adjusted=True)
+        if bars is None:
+            missing.append(t)
+        else:
+            cols[t] = bars["Close"]
+    if missing:
+        import yfinance as yf
+        data = yf.download(missing, start=start, interval="1d", auto_adjust=True,
+                           group_by="column", threads=True, progress=False)
+        closes = data["Close"]
+        if not hasattr(closes, "columns"):  # one ticker only
+            closes = closes.to_frame(missing[0])
+        for t in missing:
+            if t in closes:
+                cols[t] = closes[t]
+        print("Yahoo backup used for: " + ", ".join(missing))
+    return pd.DataFrame(cols).sort_index()
 
 
 def month_add(d, months):

@@ -27,6 +27,8 @@ jobs:
         run: pip install pandas==2.2.3 yfinance==1.7.0
 
       - name: Score calls
+        env:
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
         run: python score_calls.py
 
       - name: Commit report card
