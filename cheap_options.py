@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Cheap options scanner: finds options where IV << HV20."""
+"""Cheap options scanner: finds options whose IV is far below the stock's 10-, 20-, 50- and 100-day
+historical volatility and low against the stock's own past year of IV (McMillan; user, 2026-12-12)."""
 
 import csv
 import json
@@ -131,6 +132,43 @@ def items_of(payload):
 
 def tt_symbol(ticker):
     return ticker.replace("-", "/")
+
+
+HV_DAYS = (10, 20, 50, 100)  # McMillan's buying test: cheap against every one of these (user, 2026-12-12)
+CHEAP = 0.75                 # IV at most 75% of the stock's volatility
+IV_PCT_MAX = 0.25            # and tastytrade's IV percentile (past 52 weeks) at or below the 25th
+
+
+def hv(closes, n):
+    """Annualized close-to-close volatility over the last n daily returns, or None if too little data."""
+    if len(closes) < n + 1:
+        return None
+    last = closes.iloc[-(n + 1):]
+    v = float(np.log(last / last.shift(1)).dropna().std(ddof=1) * math.sqrt(252))
+    return v if v > 0 and not math.isnan(v) else None
+
+
+def iv_percentile(mitem):
+    """tastytrade's IV percentile over the past 52 weeks, as a fraction 0-1, or None if missing."""
+    try:
+        v = float(key(mitem, "implied-volatility-percentile"))
+    except (TypeError, ValueError):
+        return None
+    return v if 0 <= v <= 1 else None
+
+
+def alert_iv_pct(r):
+    """Alert text for the stock's own IV history."""
+    if r["iv_pct"] is None:
+        return " (IV history unknown — check)"
+    return f", IV at {r['iv_pct'] * 100:.0f}th percentile of its past year"
+
+
+def is_cheap(r):
+    """Cheap against the lowest of the 10/20/50/100-day volatility, still cheap with the biggest 20-day move
+    removed, and low against its own past year of IV (unknown IV history passes, flagged in the alert)."""
+    return (r["ratio"] <= CHEAP and r["ratio_ex"] <= CHEAP
+            and (r["iv_pct"] is None or r["iv_pct"] <= IV_PCT_MAX))
 
 
 def get_metrics(tickers):
@@ -409,11 +447,11 @@ def main():
         time.sleep(0.3)
         try:
             tk = yf.Ticker(ticker)
-            hist = tk.history(period="3mo")
-            if len(hist) < 21:
+            hist = tk.history(period="6mo")  # about 125 trading days: enough for the 100-day volatility
+            if len(hist) < 101:
                 continue
             closes = hist["Close"].dropna()
-            if len(closes) < 21:
+            if len(closes) < 101:
                 continue
             spot = float(closes.iloc[-1])
             if spot < 5.0:
@@ -432,6 +470,10 @@ def main():
             # cheap because of one jump day (news, FDA, lawsuit), it is not really cheap.
             biggest = log_rets.abs().idxmax()
             hv20_ex = float(log_rets.drop(biggest).std(ddof=1) * math.sqrt(252))
+            hvs = {n: hv(closes, n) for n in HV_DAYS}
+            if None in hvs.values():
+                continue
+            hv_low = min(hvs.values())
 
             chain_json = tt_get(
                 "/option-chains/" + urllib.parse.quote(tt_symbol(ticker), safe="") + "/nested", None)
@@ -547,7 +589,7 @@ def main():
             if call_iv is None or put_iv is None:
                 continue
             iv = (call_iv + put_iv) / 2.0
-            ratio = iv / hv20 if hv20 > 0 else None
+            ratio = iv / hv_low  # against the LOWEST of the 10/20/50/100-day volatility
             if ratio is None or math.isnan(ratio):
                 continue
             ratio_ex = iv / hv20_ex if hv20_ex > 0 else 999.0
@@ -562,6 +604,12 @@ def main():
                 "put_mid": round(put_mid, 2),
                 "iv": round(iv, 4),
                 "hv20": round(hv20, 4),
+                "hv10": round(hvs[10], 4),
+                "hv50": round(hvs[50], 4),
+                "hv100": round(hvs[100], 4),
+                "hv_low": round(hv_low, 4),
+                "ratio20": round(iv / hv20, 4),
+                "iv_pct": iv_percentile(mitem),
                 "ratio": round(ratio, 4),
                 "ratio_ex": round(ratio_ex, 4),
                 "your_list": ticker in your_list,
@@ -587,16 +635,17 @@ def main():
         if not file_exists:
             writer.writerow(["ticker", "date", "iv", "hv20", "cheap_ratio"])
         for r in results:
-            writer.writerow([r["ticker"], today_ny.isoformat(), r["iv"], r["hv20"], r["ratio"]])
+            writer.writerow([r["ticker"], today_ny.isoformat(), r["iv"], r["hv20"], r["ratio20"]])  # IV / HV20, as before
 
     results_sorted = sorted(results, key=lambda x: x["ratio"])
 
-    # Hits: must still look cheap with the single biggest move day removed
-    def is_cheap(r):
-        return r["ratio"] <= 0.75 and r["ratio_ex"] <= 0.75
+    # Hits: is_cheap() (cheap against all four volatilities and its own IV history; one-big-day check)
     market_hits = [r for r in results_sorted if is_cheap(r)][:5]
     your_hits = [r for r in results_sorted if r["your_list"] and is_cheap(r)][:10]
-    one_day_skipped = sum(1 for r in results_sorted if r["ratio"] <= 0.75 and r["ratio_ex"] > 0.75)
+    one_day_skipped = sum(1 for r in results_sorted if r["ratio"] <= CHEAP and r["ratio_ex"] > CHEAP)
+    iv_pct_skipped = sum(1 for r in results_sorted if r["ratio"] <= CHEAP and r["ratio_ex"] <= CHEAP
+                         and r["iv_pct"] is not None and r["iv_pct"] > IV_PCT_MAX)
+    print(f"Skipped (IV high against its own past year): {iv_pct_skipped}")
     print(f"Skipped (only cheap because of one big move day): {one_day_skipped}")
 
     # Alert log: fill in finished alerts, then add today's real alerts (once per ticker per day)
@@ -611,7 +660,7 @@ def main():
         alert_rows.append({
             "alert_date": today_ny.isoformat(), "ticker": r["ticker"], "expiration": r["expiration"],
             "strike": r["strike"], "spot": r["spot"], "call_mid": r["call_mid"], "put_mid": r["put_mid"],
-            "iv": r["iv"], "hv20": r["hv20"], "ratio": r["ratio"],
+            "iv": r["iv"], "hv20": r["hv20"], "ratio": r["ratio"],  # ratio = IV / lowest of HV10/20/50/100
             "close_at_exp": "", "straddle_value": "", "straddle_pnl_pct": "",
         })
     write_alerts(alert_rows)
@@ -623,19 +672,22 @@ def main():
         f"# Cheap Options Scan",
         f"Run: {datetime.now(ny).strftime('%Y-%m-%d %H:%M %Z')}",
         "",
-        "| Ticker | Spot | Exp | Days | Strike | Call | Put | IV | HV20 | Ratio | Your list | Earnings unk |",
-        "|--------|------|-----|------|--------|------|-----|----|------|-------|-----------|--------------|",
+        "| Ticker | Spot | Exp | Days | Strike | Call | Put | IV | HV10 | HV20 | HV50 | HV100 | Ratio | IV pct | Your list | Earnings unk |",
+        "|--------|------|-----|------|--------|------|-----|----|------|------|------|-------|-------|--------|-----------|--------------|",
     ]
     for r in results_sorted:
         md_lines.append(
             f"| {r['ticker']} | {r['spot']} | {r['expiration']} | {r['days']} | {r['strike']} | "
-            f"{r['call_mid']} | {r['put_mid']} | {r['iv']} | {r['hv20']} | {r['ratio']} | "
+            f"{r['call_mid']} | {r['put_mid']} | {r['iv']} | {r['hv10']} | {r['hv20']} | {r['hv50']} | {r['hv100']} | "
+            f"{r['ratio']} | {'' if r['iv_pct'] is None else round(r['iv_pct'] * 100)} | "
             f"{'Y' if r['your_list'] else ''} | {'Y' if r['earnings_unknown'] else ''} |"
         )
     md_lines.append("")
     md_lines.append(
-        "Cheap ratio = option-implied move ÷ the stock's actual move over the last 20 trading days. "
-        "Under 0.75 = unusually cheap. Not advice; when you buy an option, the most you can lose is what you paid."
+        "Cheap ratio = option-implied move ÷ the LOWEST of the stock's actual moves over the last 10, 20, 50 and "
+        "100 trading days (McMillan). Under 0.75 = unusually cheap. IV pct = where today's option prices sit in the "
+        "stock's own past year (tastytrade; 0 = cheapest); alerts need it at 25 or below. "
+        "Not advice; when you buy an option, the most you can lose is what you paid."
     )
     md_lines.append("")
     md_lines.append(
@@ -668,21 +720,23 @@ def main():
         lines.append("Market-wide:")
         for r in market_hits:
             extra = " (earnings date unknown — check)" if r["earnings_unknown"] else ""
+            extra += alert_iv_pct(r)
             lines.append(
                 f"{r['ticker']} exp {r['expiration']}, ${r['strike']} strike: "
                 f"call ${r['call_mid']:.2f} / put ${r['put_mid']:.2f} — "
-                f"option expects {r['iv']*100:.0f}% move, stock really moving {r['hv20']*100:.0f}% "
-                f"(ratio {r['ratio']:.2f}){extra}"
+                f"option expects {r['iv']*100:.0f}% move, stock's slowest recent pace {r['hv_low']*100:.0f}% "
+                f"(lowest of 10/20/50/100 days; ratio {r['ratio']:.2f}){extra}"
             )
     if your_hits:
         lines.append("Your list:")
         for r in your_hits:
             extra = " (earnings date unknown — check)" if r["earnings_unknown"] else ""
+            extra += alert_iv_pct(r)
             lines.append(
                 f"{r['ticker']} exp {r['expiration']}, ${r['strike']} strike: "
                 f"call ${r['call_mid']:.2f} / put ${r['put_mid']:.2f} — "
-                f"option expects {r['iv']*100:.0f}% move, stock really moving {r['hv20']*100:.0f}% "
-                f"(ratio {r['ratio']:.2f}){extra}"
+                f"option expects {r['iv']*100:.0f}% move, stock's slowest recent pace {r['hv_low']*100:.0f}% "
+                f"(lowest of 10/20/50/100 days; ratio {r['ratio']:.2f}){extra}"
             )
     message = prefix + "\n".join(lines)
     with open("ntfy_message.txt", "w") as f:
