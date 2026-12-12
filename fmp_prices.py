@@ -10,6 +10,26 @@ URL = "https://financialmodelingprep.com/stable/historical-price-eod/"
 _last_call = [0.0]
 
 
+def fmp_get(path, **params):
+    """One FMP "stable" call (e.g. fmp_get("quote", symbol="SPY")): the reply list, or None when there is no key,
+    FMP fails, or the reply is empty. Shares fmp_bars' pace of at most 4 calls a second (Dec 2026)."""
+    key = os.environ.get("FMP_API_KEY")
+    if not key:
+        return None
+    wait = 0.25 - (time.time() - _last_call[0])
+    if wait > 0:
+        time.sleep(wait)
+    _last_call[0] = time.time()
+    try:
+        r = requests.get("https://financialmodelingprep.com/stable/" + path, params=params,
+                         headers={"apikey": key}, timeout=30)
+        r.raise_for_status()
+        rows = r.json()
+    except Exception:
+        return None
+    return rows if isinstance(rows, list) and rows else None
+
+
 def fmp_bars(ticker, start, adjusted=True):
     """Daily bars for one ticker from `start` (YYYY-MM-DD) to the newest day: a DataFrame with columns
     Open, High, Low, Close, Volume and the dates as its index, oldest first (the same shape as one ticker from
