@@ -19,7 +19,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-from fmp_prices import fmp_bars
+from fmp_prices import fmp_bars, fmp_get
 
 
 def norm_cdf(x: float) -> float:
@@ -310,6 +310,35 @@ def quote_stale(item, now):
     return (now - ts).total_seconds() > 30 * 60
 
 
+def fmp_history(ticker, today, ny):
+    """About 6 months of daily bars from FMP (split- and dividend-adjusted, like Yahoo's history(period="6mo")),
+    with today's unfinished bar from FMP's real-time quote added during a trading day, the way Yahoo includes it.
+    None when FMP fails or its newest day is over a week old, so the caller uses Yahoo (Dec 2026)."""
+    h = fmp_bars(ticker, today - timedelta(days=183), adjusted=True)
+    if h is None or (today - h.index[-1].date()).days > 7:
+        return None
+    if h.index[-1].date() < today:
+        q = fmp_get("quote", symbol=ticker)
+        try:
+            if datetime.fromtimestamp(int(q[0]["timestamp"]), ny).date() == today and float(q[0]["price"]) > 0:
+                h.loc[pd.Timestamp(today)] = [float(q[0]["open"]), float(q[0]["dayHigh"]), float(q[0]["dayLow"]),
+                                              float(q[0]["price"]), float(q[0].get("volume") or 0)]
+        except (TypeError, KeyError, ValueError, IndexError):
+            pass
+    return h
+
+
+def fmp_earnings_dates(ticker):
+    """Past and future earnings report dates from FMP, or None when FMP has none or fails."""
+    rows = fmp_get("earnings", symbol=ticker, limit=8)
+    if not rows:
+        return None
+    try:
+        return [datetime.strptime(str(r["date"])[:10], "%Y-%m-%d").date() for r in rows]
+    except (KeyError, ValueError):
+        return None
+
+
 def get_sp500() -> list[str]:
     url = "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv"
     resp = requests.get(url, timeout=30)
@@ -418,25 +447,32 @@ def main():
     except Exception:
         metrics = {}; print("market-metrics failed; using fallbacks")
 
-    # Risk-free rate
-    irx = yf.Ticker("^IRX")
-    irx_hist = irx.history(period="5d")
-    if irx_hist.empty:
-        print("Could not get risk-free rate")
-        sys.exit(1)
-    rf = float(irx_hist["Close"].iloc[-1]) / 100.0
-    print(f"Risk-free rate: {rf:.4f}")
-
     ny = ZoneInfo("America/New_York")
     today_ny = datetime.now(ny).date()
 
-    # Market open check
-    spy = yf.Ticker("SPY")
-    spy_hist = spy.history(period="5d")
-    if spy_hist.empty:
-        print("Could not get SPY prices")
-        sys.exit(1)
-    last_spy_date = spy_hist.index[-1].date()
+    # Risk-free rate: FMP's 3-month Treasury yield; Yahoo's ^IRX only as the backup (Dec 2026)
+    rates = fmp_get("treasury-rates", **{"from": str(today_ny - timedelta(days=10)), "to": str(today_ny)})
+    try:
+        rf = float(max(rates, key=lambda x: x["date"])["month3"]) / 100.0
+        print(f"Risk-free rate: {rf:.4f} (FMP 3-month Treasury)")
+    except (TypeError, KeyError, ValueError):
+        irx_hist = yf.Ticker("^IRX").history(period="5d")
+        if irx_hist.empty:
+            print("Could not get risk-free rate")
+            sys.exit(1)
+        rf = float(irx_hist["Close"].iloc[-1]) / 100.0
+        print(f"Risk-free rate: {rf:.4f} (Yahoo ^IRX backup)")
+
+    # Market open check: SPY traded today (FMP's real-time quote; Yahoo only as the backup)
+    spy_q = fmp_get("quote", symbol="SPY")
+    try:
+        last_spy_date = datetime.fromtimestamp(int(spy_q[0]["timestamp"]), ny).date()
+    except (TypeError, KeyError, ValueError, IndexError):
+        spy_hist = yf.Ticker("SPY").history(period="5d")
+        if spy_hist.empty:
+            print("Could not get SPY prices")
+            sys.exit(1)
+        last_spy_date = spy_hist.index[-1].date()
     if last_spy_date != today_ny:
         print("Market closed today, nothing to do")
         sys.exit(0)
@@ -452,8 +488,10 @@ def main():
         scanned += 1
         time.sleep(0.3)
         try:
-            tk = yf.Ticker(ticker)
-            hist = tk.history(period="6mo")  # about 125 trading days: enough for the 100-day volatility
+            tk = yf.Ticker(ticker)  # Yahoo: only a backup below
+            hist = fmp_history(ticker, today_ny, ny)
+            if hist is None:
+                hist = tk.history(period="6mo")  # about 125 trading days: enough for the 100-day volatility
             if len(hist) < 101:
                 continue
             closes = hist["Close"].dropna()
@@ -497,13 +535,16 @@ def main():
             # Earnings: tastytrade future date, then tastytrade past reports, then Yahoo.
             earnings_unknown = False
             skip_earnings = False
+            fmp_dates = None
             future_usable = False
             past_usable = False
             mitem = metrics.get(tt_symbol(ticker))
             earnings = key(mitem, "earnings") if mitem else None
             if isinstance(earnings, dict):
                 ed = parse_date(key(earnings, "expected-report-date"))
-                future_usable = ed is not None
+                # tastytrade often still shows the LAST report's date (seen Dec 12 2026: IRM Nov 5, KO Oct 27);
+                # only a date from today on says anything about the next report
+                future_usable = ed is not None and ed >= today_ny
                 if ed is not None and today_ny <= ed <= exp_date:
                     skip_earnings = True
             if not skip_earnings:
@@ -523,6 +564,11 @@ def main():
                 except Exception:
                     past_usable = False
             if not skip_earnings and (not future_usable or not past_usable):
+                fmp_dates = fmp_earnings_dates(ticker)
+                if fmp_dates is not None:  # FMP first (past and future report dates); Yahoo only as the backup
+                    window_start = today_ny - timedelta(days=31)
+                    skip_earnings = any(window_start <= d <= exp_date for d in fmp_dates)
+            if not skip_earnings and (not future_usable or not past_usable) and fmp_dates is None:
                 try:
                     ed_df = tk.get_earnings_dates(limit=8)
                     if ed_df is None or ed_df.empty:
