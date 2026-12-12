@@ -28,6 +28,7 @@ packet = {
     "errors": [],
     "notes": [],
 }
+FEED = "yfinance"  # where the price, market cap, P/E and revenue being checked came from: "fmp", or "yfinance" as the backup
 
 def round2(v):
     try:
@@ -91,6 +92,34 @@ def yahoo_quarterly_pe(price, eps_row):
         return None, None
     return round2(price / eps), round(eps, 4)
 
+def fmp_get(path):
+    """One call to FMP's "stable" API. The key goes in a header, so it never shows in a URL, log or packet."""
+    import requests
+    r = requests.get(f"https://financialmodelingprep.com/stable/{path}",
+                     headers={"apikey": os.environ.get("FMP_API_KEY", "")}, timeout=30)
+    r.raise_for_status()
+    return r.json()
+
+def fmp_values(quote, profile, income, eod):
+    """The figures the cross-check uses, from FMP's quote, profile, quarterly income statements and dividend-adjusted
+    daily prices. Tested Dec 12 2026 on SHOE, VECO, JBL: price and market cap matched Webull, quarterly EPS and revenue
+    matched SEC filings. FMP's quote has no P/E or EPS, and FMP's ready-made 12-month P/E was 6% below Webull's on VECO
+    (90.95 vs 97.07), so the P/E is worked out the same way as yahoo_quarterly_pe: price / last 4 quarterly diluted EPS.
+    FMP's operating income is its own gross profit minus expenses (VECO Mar 2026: +$1.2M vs SEC -$2.7M), so it is
+    not used. Raises ValueError when the price, the price history or the income statements are missing."""
+    price = quote.get("price")
+    if not price or not eod or not income:
+        raise ValueError("FMP gave no price, price history or income statements")
+    prices = pd.DataFrame([{"date": pd.Timestamp(d["date"]), "open": d.get("adjOpen"), "high": d.get("adjHigh"),
+                            "low": d.get("adjLow"), "close": d.get("adjClose"), "volume": d.get("volume")} for d in eod])
+    prices = prices.dropna(subset=["close"]).sort_values("date").reset_index(drop=True)
+    dates = [pd.Timestamp(q["date"]) for q in income]
+    rev, gap = yf_last_4_quarters(pd.Series([q.get("revenue") for q in income], index=dates, dtype="float64"))
+    pe, eps = yahoo_quarterly_pe(price, pd.Series([q.get("epsDiluted") for q in income], index=dates, dtype="float64"))
+    return {"prices": prices, "last_close": float(prices["close"].iloc[-1]), "quote_price": price,
+            "market_cap": round2(quote.get("marketCap")), "pe": pe, "eps_4q": eps, "revenue_4q": rev,
+            "revenue_gap": gap, "name": profile.get("companyName"), "currency": income[0].get("reportedCurrency")}
+
 # ---------- 1. edgartools ----------
 try:
     from edgar import Company, set_identity
@@ -123,7 +152,7 @@ try:
 except Exception as e:
     packet["errors"].append(f"edgartools: {type(e).__name__}: {str(e)[:120]}")
 
-# ---------- 2. Price + technicals (direct yfinance + pandas-ta) ----------
+# ---------- 2. Price + technicals: FMP first, Yahoo (yfinance) only as a backup (Dec 12 2026) ----------
 prices = None
 last_close = None
 yf_market_cap = None
@@ -132,65 +161,98 @@ yf_pe = None
 yf_revenue_4q = None
 yf_revenue_ttm = None  # Yahoo's own 12-month revenue, used only when its quarterly table has a hole (DLR Nov 29 2026)
 company_name = TICKER
-try:
-    import yfinance as yf
-    end = datetime.utcnow().date()
-    start = end - timedelta(days=365)
-    # end is exclusive: +1 day keeps today's bar, so last_close matches the price yfinance's P/E and market cap use
-    # (HOPE Nov 10 2026: yesterday's $13.36 vs today's $13.24 put the P/E check 2.8% apart instead of 1.9%)
-    raw = yf.download(TICKER, start=str(start), end=str(end + timedelta(days=1)), progress=False, auto_adjust=True)
-    if raw is not None and not raw.empty:
-        if isinstance(raw.columns, pd.MultiIndex):
-            raw.columns = raw.columns.get_level_values(0)
-        prices = raw.reset_index()
-        prices.columns = [str(c).lower() for c in prices.columns]
-        prices = prices.dropna(subset=["close"]).reset_index(drop=True)  # yfinance can return a blank last row
-        last_close = float(prices["close"].iloc[-1])
-        packet["cross_check"]["matches"].append({"field": "last_price", "source": "yfinance", "value": round2(last_close)})
-    t = yf.Ticker(TICKER)
-    info = t.info or {}
-    company_name = info.get("shortName") or info.get("longName") or TICKER
-    yf_market_cap = round2(info.get("marketCap"))
-    yf_pe = yahoo_pe(info)  # current price / trailingEps, so a lagging trailingPE can't cause a false gap
-    # the price yfinance used for marketCap and trailingPE; the SEC checks use it too, because the daily history can
-    # lag a day after the close (IMXI Nov 11 2026: history ended at Nov 10's $6.50, the quote was $6.89, so market cap
-    # and P/E looked 6% apart with share counts and EPS matching)
-    quote_price = info.get("currentPrice") or info.get("regularMarketPrice")
-    if quote_price:
-        packet["cross_check"]["matches"].append({"field": "check_price", "source": "yfinance quote", "value": round2(quote_price)})
-    # foreign filers (ADRs) report in their home currency; the engine converts to US dollars with this rate
-    fin_cur = info.get("financialCurrency")
+fmp = None
+if os.environ.get("FMP_API_KEY"):
+    try:
+        fmp_start = datetime.utcnow().date() - timedelta(days=365)
+        fmp = fmp_values(fmp_get(f"quote?symbol={TICKER}")[0], fmp_get(f"profile?symbol={TICKER}")[0],
+                         fmp_get(f"income-statement?symbol={TICKER}&period=quarter&limit=4"),
+                         fmp_get(f"historical-price-eod/dividend-adjusted?symbol={TICKER}&from={fmp_start}"))
+    except Exception as e:
+        packet["notes"].append(f"FMP failed ({type(e).__name__}: {str(e)[:120]}), so Yahoo (yfinance) was used as the backup")
+else:
+    packet["notes"].append("no FMP_API_KEY, so Yahoo (yfinance) was used as the backup")
+if fmp:
+    FEED = "fmp"
+    packet["price_source"] = "FMP (Financial Modeling Prep)"
+    prices, last_close, quote_price = fmp["prices"], fmp["last_close"], fmp["quote_price"]
+    yf_market_cap, yf_pe, yf_revenue_4q = fmp["market_cap"], fmp["pe"], fmp["revenue_4q"]
+    company_name = fmp["name"] or TICKER
+    packet["cross_check"]["matches"].append({"field": "last_price", "source": "FMP", "value": round2(last_close)})
+    packet["cross_check"]["matches"].append({"field": "check_price", "source": "FMP quote", "value": round2(quote_price)})
+    if fmp["pe"] is not None:
+        packet["notes"].append(f"FMP's P/E worked out as ${quote_price} / its last 4 quarterly diluted EPS "
+                               f"(total ${fmp['eps_4q']:.4f}) = {yf_pe}.")
+    if fmp["revenue_gap"]:
+        packet["notes"].append(f"FMP's quarterly revenue {fmp['revenue_gap']}, so the revenue check was skipped.")
+    fin_cur = fmp["currency"]
     if fin_cur and fin_cur != "USD":
         try:
-            fx_close = yf.Ticker(f"{fin_cur}USD=X").history(period="5d")["Close"].dropna()
-            packet["fx"] = {"currency": fin_cur, "usd_per_unit": round(float(fx_close.iloc[-1]), 6),
-                            "date": str(fx_close.index[-1].date()), "source": "yfinance"}
+            fx = fmp_get(f"quote?symbol={fin_cur}USD")[0]
+            packet["fx"] = {"currency": fin_cur, "usd_per_unit": round(float(fx["price"]), 6),
+                            "date": datetime.utcfromtimestamp(fx["timestamp"]).strftime("%Y-%m-%d"), "source": "FMP"}
         except Exception as e:
-            packet["errors"].append(f"fx: no {fin_cur}USD rate: {type(e).__name__}")
+            packet["errors"].append(f"fx: no {fin_cur}USD rate from FMP: {type(e).__name__}")
+else:
     try:
-        q_income = t.quarterly_income_stmt
-        if q_income is not None and not q_income.empty:
-            rev_row = next((r for r in q_income.index if str(r).lower() == "total revenue"), None)
-            if rev_row:
-                yf_revenue_4q, yf_gap = yf_last_4_quarters(q_income.loc[rev_row])
-                if yf_gap:
-                    yf_revenue_ttm = round2(info.get("totalRevenue"))
-                    packet["notes"].append(f"yfinance's quarterly revenue {yf_gap}, so its 4 quarters were not added up; "
-                                           + (f"used Yahoo's own 12-month revenue ({yf_revenue_ttm:,.0f}) instead."
-                                              if yf_revenue_ttm else "Yahoo gave no 12-month revenue either, so this check was skipped."))
-            if yf_pe is None:
-                eps_row = next((r for r in q_income.index if str(r).lower() == "diluted eps"), None)
-                yf_pe_q, yf_eps_q = yahoo_quarterly_pe(quote_price, q_income.loc[eps_row] if eps_row is not None else None)
-                if yf_pe_q is not None:
-                    yf_pe = yf_pe_q
-                    packet["notes"].append(f"Yahoo's quote data gave no usable P/E (no 12-month EPS above zero and no ready-made P/E), "
-                                           f"so Yahoo's P/E was worked out from "
-                                           f"its last 4 quarterly diluted EPS (total ${yf_eps_q:.4f}): "
-                                           f"${quote_price} / ${yf_eps_q:.4f} = {yf_pe_q}.")
-    except Exception:
-        pass
-except Exception as e:
-    packet["errors"].append(f"yfinance: {type(e).__name__}: {str(e)[:120]}")
+        import yfinance as yf
+        end = datetime.utcnow().date()
+        start = end - timedelta(days=365)
+        # end is exclusive: +1 day keeps today's bar, so last_close matches the price yfinance's P/E and market cap use
+        # (HOPE Nov 10 2026: yesterday's $13.36 vs today's $13.24 put the P/E check 2.8% apart instead of 1.9%)
+        raw = yf.download(TICKER, start=str(start), end=str(end + timedelta(days=1)), progress=False, auto_adjust=True)
+        if raw is not None and not raw.empty:
+            if isinstance(raw.columns, pd.MultiIndex):
+                raw.columns = raw.columns.get_level_values(0)
+            prices = raw.reset_index()
+            prices.columns = [str(c).lower() for c in prices.columns]
+            prices = prices.dropna(subset=["close"]).reset_index(drop=True)  # yfinance can return a blank last row
+            last_close = float(prices["close"].iloc[-1])
+            packet["cross_check"]["matches"].append({"field": "last_price", "source": "yfinance", "value": round2(last_close)})
+        t = yf.Ticker(TICKER)
+        info = t.info or {}
+        company_name = info.get("shortName") or info.get("longName") or TICKER
+        yf_market_cap = round2(info.get("marketCap"))
+        yf_pe = yahoo_pe(info)  # current price / trailingEps, so a lagging trailingPE can't cause a false gap
+        # the price yfinance used for marketCap and trailingPE; the SEC checks use it too, because the daily history can
+        # lag a day after the close (IMXI Nov 11 2026: history ended at Nov 10's $6.50, the quote was $6.89, so market cap
+        # and P/E looked 6% apart with share counts and EPS matching)
+        quote_price = info.get("currentPrice") or info.get("regularMarketPrice")
+        if quote_price:
+            packet["cross_check"]["matches"].append({"field": "check_price", "source": "yfinance quote", "value": round2(quote_price)})
+        # foreign filers (ADRs) report in their home currency; the engine converts to US dollars with this rate
+        fin_cur = info.get("financialCurrency")
+        if fin_cur and fin_cur != "USD":
+            try:
+                fx_close = yf.Ticker(f"{fin_cur}USD=X").history(period="5d")["Close"].dropna()
+                packet["fx"] = {"currency": fin_cur, "usd_per_unit": round(float(fx_close.iloc[-1]), 6),
+                                "date": str(fx_close.index[-1].date()), "source": "yfinance"}
+            except Exception as e:
+                packet["errors"].append(f"fx: no {fin_cur}USD rate: {type(e).__name__}")
+        try:
+            q_income = t.quarterly_income_stmt
+            if q_income is not None and not q_income.empty:
+                rev_row = next((r for r in q_income.index if str(r).lower() == "total revenue"), None)
+                if rev_row:
+                    yf_revenue_4q, yf_gap = yf_last_4_quarters(q_income.loc[rev_row])
+                    if yf_gap:
+                        yf_revenue_ttm = round2(info.get("totalRevenue"))
+                        packet["notes"].append(f"yfinance's quarterly revenue {yf_gap}, so its 4 quarters were not added up; "
+                                               + (f"used Yahoo's own 12-month revenue ({yf_revenue_ttm:,.0f}) instead."
+                                                  if yf_revenue_ttm else "Yahoo gave no 12-month revenue either, so this check was skipped."))
+                if yf_pe is None:
+                    eps_row = next((r for r in q_income.index if str(r).lower() == "diluted eps"), None)
+                    yf_pe_q, yf_eps_q = yahoo_quarterly_pe(quote_price, q_income.loc[eps_row] if eps_row is not None else None)
+                    if yf_pe_q is not None:
+                        yf_pe = yf_pe_q
+                        packet["notes"].append(f"Yahoo's quote data gave no usable P/E (no 12-month EPS above zero and no ready-made P/E), "
+                                               f"so Yahoo's P/E was worked out from "
+                                               f"its last 4 quarterly diluted EPS (total ${yf_eps_q:.4f}): "
+                                               f"${quote_price} / ${yf_eps_q:.4f} = {yf_pe_q}.")
+        except Exception:
+            pass
+    except Exception as e:
+        packet["errors"].append(f"yfinance: {type(e).__name__}: {str(e)[:120]}")
 
 # Technicals with pandas-ta-classic
 try:
@@ -480,7 +542,7 @@ def pe_basic_match(cc, sec_pe_basic, limit=5):
     if not isinstance(sec_pe_basic, (int, float)):
         return
     for e in [e for e in cc["mismatches"] if e.get("field") == "pe"]:
-        d = pct_diff(e["yfinance"], sec_pe_basic)
+        d = pct_diff(e[FEED], sec_pe_basic)
         if d is not None and d <= limit:
             cc["mismatches"].remove(e)
             cc["matches"].append({**e, "sec_basic": sec_pe_basic, "pct_diff_basic": round2(d),
@@ -698,13 +760,13 @@ def roll_ttm(text, quarters, kind):
 
 def compare_field(field, yf_val, sec_val, threshold):
     if yf_val is None or sec_val is None:
-        packet["errors"].append(f"cross_check missing {field}: yfinance={yf_val}, sec={sec_val}")
+        packet["errors"].append(f"cross_check missing {field}: {FEED}={yf_val}, sec={sec_val}")
         return
     diff = pct_diff(yf_val, sec_val)
     if diff is None:
         packet["errors"].append(f"cross_check cannot compute {field}")
         return
-    entry = {"field": field, "yfinance": yf_val, "sec": sec_val, "pct_diff": round2(diff)}
+    entry = {"field": field, FEED: yf_val, "sec": sec_val, "pct_diff": round2(diff)}
     if field == "market_cap" and packet.get("sec_shares_basis"):
         entry["basis"] = "SEC share count: " + packet["sec_shares_basis"]
     if diff > threshold:
@@ -717,9 +779,9 @@ if FOREIGN_FORM:
 else:
     compare_field("market_cap", yf_market_cap, sec_market_cap, 5)
     if sec_pe == "negative":
-        packet["cross_check"]["matches"].append({"field": "pe", "note": "last 4 quarters EPS negative, P/E not meaningful", "yfinance": yf_pe})
+        packet["cross_check"]["matches"].append({"field": "pe", "note": "last 4 quarters EPS negative, P/E not meaningful", FEED: yf_pe})
     elif sec_pe == "split":
-        packet["cross_check"]["matches"].append({"field": "pe", "note": "stock split inside the last 4 quarters: SEC's EPS figures mix old and new share counts, so the P/E check was skipped", "yfinance": yf_pe})
+        packet["cross_check"]["matches"].append({"field": "pe", "note": "stock split inside the last 4 quarters: SEC's EPS figures mix old and new share counts, so the P/E check was skipped", FEED: yf_pe})
     else:
         compare_field("pe", yf_pe, sec_pe, 5)  # Yahoo and SEC EPS come from different sources; up to 5% apart is normal (JBL Nov 28 2026)
         pe_basic_match(packet["cross_check"], sec_pe_basic)  # Yahoo may use basic EPS (VECO Nov 28 2026)
@@ -1468,11 +1530,11 @@ if not FOREIGN_FORM and _er.get("text") and sec_q:
         cc["sec_rolled"] = rolled
         for field in ("pe", "revenue_4q_sum"):
             for e in [e for e in cc["mismatches"] if e.get("field") == field and field in rolled]:
-                d = pct_diff(e["yfinance"], rolled[field])
+                d = pct_diff(e[FEED], rolled[field])
                 if d is not None and d <= (5 if field == "pe" else 2):  # same 5% P/E limit as compare_field
                     cc["mismatches"].remove(e)
                     cc["matches"].append({**e, "sec_rolled": rolled[field], "pct_diff_rolled": round2(d),
-                                          "basis": "yfinance already counts the quarter in the earnings release; matches SEC's "
+                                          "basis": f"{FEED} already counts the quarter in the earnings release; matches SEC's "
                                                    "4 quarters rolled forward one quarter with that release (see sec_rolled)"})
 # a new listing hasn't filed enough with the SEC yet: those gaps are expected, not errors (the worker still holds the trigger)
 if packet.get("new_listing"):

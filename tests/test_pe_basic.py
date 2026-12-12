@@ -10,7 +10,7 @@ SRC = (ROOT / "generate_packet.py").read_text()
 tree = ast.parse(SRC)
 want = {"round2", "pct_diff", "days", "last_4_quarters", "ttm_from_filing", "eps_ttm_from_totals", "basic_eps_ttm", "pe_basic_match"}
 nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in want]
-ns = {"pd": pd}
+ns = {"pd": pd, "FEED": "yfinance"}  # FEED: where the checked figures came from (fmp or yfinance)
 exec(compile(ast.Module(nodes, []), "generate_packet_parts", "exec"), ns)
 
 # VECO's SEC basic EPS feed as of Nov 28 2026: it stops at Jun 30 2026 (the Q3 10-Q is newer)

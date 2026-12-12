@@ -36,6 +36,7 @@ jobs:
       - name: Generate packet
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
           SEC_IDENTITY_EMAIL: ${{ secrets.SEC_IDENTITY_EMAIL }}
         run: python generate_packet.py ${{ inputs.ticker }}
 
