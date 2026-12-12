@@ -40,6 +40,7 @@ jobs:
           TT_CLIENT_ID: ${{ secrets.TT_CLIENT_ID }}
           TT_CLIENT_SECRET: ${{ secrets.TT_CLIENT_SECRET }}
           TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
         run: python cheap_options.py
 
       - name: Commit results

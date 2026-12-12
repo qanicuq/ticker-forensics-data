@@ -1,7 +1,7 @@
 """Diamond Screen: finds overlooked, cheap, financially sound US stocks using the
 value-investing-library SKILL.md rules (Graham enterprising tests, forensic cash check,
 equal-weight rank sum). Runs Mon/Wed/Fri after the close. Free data only:
-SEC company facts (fundamentals) + yfinance (closing price and volume).
+SEC company facts (fundamentals) + FMP (closing price and volume; Yahoo/yfinance as backup).
 
 Output: screens/diamond_screen.md (easy to read) and screens/diamond_screen.json.
 This finds CANDIDATES to research in Ticker Forensics. It is not a buy list.
@@ -216,30 +216,47 @@ def fundamentals(facts):
 
 # ---------- prices ----------
 def get_prices(tickers):
-    """{ticker: (last close, last close date, avg daily volume over ~3 months, 52-week low or None)} from yfinance."""
+    """{ticker: (last close, last close date, avg daily volume over ~3 months, 52-week low or None)}.
+    FMP first; tickers FMP can't give come from Yahoo (yfinance) as the backup (Dec 12 2026)."""
     import pandas as pd
-    import yfinance as yf
+    from fmp_prices import fmp_bars
     ny = datetime.now(ZoneInfo("America/New_York"))
     # today's bar only counts once the market has closed (4:00 PM; 4:15 for a safety margin)
     last_closed = str(ny.date() if (ny.hour, ny.minute) >= (16, 15) else ny.date() - timedelta(days=1))
     three_mo_ago = str((pd.Timestamp(ny.date()) - pd.DateOffset(months=3)).date())
-    out = {}
-    for i in range(0, len(tickers), 200):
-        batch = tickers[i:i + 200]
-        data = yf.download(batch, period="1y", interval="1d", group_by="ticker",
-                           auto_adjust=False, threads=True, progress=False)
-        for t in batch:
-            try:
-                d = (data[t] if len(batch) > 1 else data).dropna(subset=["Close"])
-                d = d[[str(x.date()) <= last_closed for x in d.index]]  # never use a day still trading
-                recent = d[[str(x.date()) >= three_mo_ago for x in d.index]]  # same 3-month window as before
-                if len(recent) < 20:
+    one_yr_ago = str((pd.Timestamp(ny.date()) - pd.DateOffset(years=1)).date())
+
+    def summarize(d):
+        d = d.dropna(subset=["Close"])
+        d = d[[str(x.date()) <= last_closed for x in d.index]]  # never use a day still trading
+        recent = d[[str(x.date()) >= three_mo_ago for x in d.index]]  # same 3-month window as before
+        if len(recent) < 20:
+            return None
+        low_52w = float(d["Low"].min()) if len(d) >= 240 else None  # None = listed under a year
+        return (float(d["Close"].iloc[-1]), str(d.index[-1].date()), float(recent["Volume"].mean()), low_52w)
+
+    out, missing = {}, []
+    for t in tickers:
+        d = fmp_bars(t, one_yr_ago, adjusted=False)
+        row = summarize(d) if d is not None else None
+        if row is None:
+            missing.append(t)
+        else:
+            out[t] = row
+    if missing:
+        import yfinance as yf
+        print(f"Yahoo backup used for {len(missing)} tickers")
+        for i in range(0, len(missing), 200):
+            batch = missing[i:i + 200]
+            data = yf.download(batch, period="1y", interval="1d", group_by="ticker",
+                               auto_adjust=False, threads=True, progress=False)
+            for t in batch:
+                try:
+                    row = summarize(data[t] if len(batch) > 1 else data)
+                    if row is not None:
+                        out[t] = row
+                except Exception:
                     continue
-                low_52w = float(d["Low"].min()) if len(d) >= 240 else None  # None = listed under a year
-                out[t] = (float(d["Close"].iloc[-1]), str(d.index[-1].date()),
-                          float(recent["Volume"].mean()), low_52w)
-            except Exception:
-                continue
     return out
 
 
@@ -439,7 +456,7 @@ def main():
     OUT.mkdir(exist_ok=True)
     result = {
         "run_utc": run_time.isoformat(timespec="minutes"),
-        "sources": "SEC EDGAR company facts (fundamentals), yfinance (closing price, volume), SEC exchange list",
+        "sources": "SEC EDGAR company facts (fundamentals), FMP (closing price, volume; Yahoo/yfinance as backup), SEC exchange list",
         "universe": len(universe), "passed_all": len(final), "skipped_reasons": skipped,
         "shortlist": shortlist, "not_ranked_no_share_count": unsized, "all_passing": [v["ticker"] for v in ordered],
         "old_method_order": [v["ticker"] for v in old_ordered], "form10_filings": form10,
@@ -450,7 +467,7 @@ def main():
     lines = [
         "# Diamond Finder",
         "",
-        f"Run: {ny:%a %b %d, %Y %I:%M %p} New York time. Prices are the last close from yfinance; "
+        f"Run: {ny:%a %b %d, %Y %I:%M %p} New York time. Prices are the last close from FMP (Yahoo as backup); "
         "fundamentals are from SEC filings. **These are stocks to research, not buys.** "
         "Run the interesting ones through Ticker Forensics.",
         "",
@@ -470,7 +487,7 @@ def main():
         ("#", "Rank. 1 = best. Ranked on four things with equal weight: cheapest on 3-year average earnings, cheapest against tangible book, cheapest on 3-year average operating cash flow, and most liquid assets for the price."),
         ("Ticker", "Stock symbol."),
         ("Company", "Company name as filed with the SEC."),
-        ("Price", "Last closing price (yfinance)."),
+        ("Price", "Last closing price (FMP; Yahoo as backup)."),
         ("Mkt cap", "Market cap: price × the share count in SEC filings. Must be under $2B."),
         ("P/E (3-yr)", "Price ÷ average yearly profit over the last 3 years. Lower = cheaper. Must be 15 or less to make the list."),
         ("P/B", "Price ÷ book value (assets minus all liabilities). Under 1 = priced below book. The ranking uses tangible book (book minus goodwill and intangibles)."),

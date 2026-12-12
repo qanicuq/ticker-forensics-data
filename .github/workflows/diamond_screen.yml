@@ -36,6 +36,7 @@ jobs:
       - name: Run screen
         env:
           SEC_IDENTITY_EMAIL: ${{ secrets.SEC_IDENTITY_EMAIL }}
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
         run: python diamond_screen.py
 
       - name: Commit results
@@ -55,6 +56,8 @@ jobs:
                "https://ntfy.sh/$NTFY_TOPIC"
 
       - name: Update honest forward test
+        env:
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
         run: |
           python paper_track.py
           git add screens/
