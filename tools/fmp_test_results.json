@@ -1551,5 +1551,85 @@
         "fmp_ratios_ttm_pe": 23.60790273556231
       }
     }
+  },
+  "eod_adjusted_JBL": {
+    "http": 200,
+    "data": [
+      {
+        "symbol": "JBL",
+        "date": "2026-12-11",
+        "adjOpen": 231.99,
+        "adjHigh": 234.79,
+        "adjLow": 228.25,
+        "adjClose": 233.01,
+        "volume": 1746498
+      },
+      {
+        "symbol": "JBL",
+        "date": "2026-12-10",
+        "adjOpen": 235.78,
+        "adjHigh": 240.94,
+        "adjLow": 229.76,
+        "adjClose": 231.06,
+        "volume": 980039
+      },
+      {
+        "symbol": "JBL",
+        "date": "2026-12-09",
+        "adjOpen": 233.23,
+        "adjHigh": 240.71,
+        "adjLow": 233.23,
+        "adjClose": 240.19,
+        "volume": 1210985
+      }
+    ]
+  },
+  "fx_CNYUSD": {
+    "http": 200,
+    "data": [
+      {
+        "symbol": "CNYUSD",
+        "name": "CNY/USD",
+        "price": 0.14979,
+        "changePercentage": 0.02097187,
+        "change": 3.1406297e-05,
+        "volume": 0,
+        "dayLow": 0.14965,
+        "dayHigh": 0.15003,
+        "yearHigh": 0.15067,
+        "yearLow": 0.14164,
+        "marketCap": null,
+        "priceAvg50": 0.1498,
+        "priceAvg200": 0.14796,
+        "exchange": "FOREX",
+        "open": 0.14975,
+        "previousClose": 0.14975,
+        "timestamp": 1797046251
+      }
+    ]
+  },
+  "fx_EURUSD": {
+    "http": 200,
+    "data": [
+      {
+        "symbol": "EURUSD",
+        "name": "EUR/USD",
+        "price": 1.07877,
+        "changePercentage": 0.22218,
+        "change": 0.00239151,
+        "volume": 120364,
+        "dayLow": 1.076,
+        "dayHigh": 1.085,
+        "yearHigh": 1.20831,
+        "yearLow": 1.07544,
+        "marketCap": null,
+        "priceAvg50": 1.11,
+        "priceAvg200": 1.14,
+        "exchange": "FOREX",
+        "open": 1.07632,
+        "previousClose": 1.07638,
+        "timestamp": 1797033600
+      }
+    ]
   }
 }
