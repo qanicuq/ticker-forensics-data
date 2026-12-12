@@ -1,0 +1,25 @@
+name: Rescore cheap options (one-off)
+on:
+  push:
+    branches: [rescore-cheap]
+jobs:
+  rescore:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests==2.33.1 yfinance==1.7.0 pandas==2.2.3 numpy==2.1.3
+      - env:
+          TT_CLIENT_ID: ${{ secrets.TT_CLIENT_ID }}
+          TT_CLIENT_SECRET: ${{ secrets.TT_CLIENT_SECRET }}
+          TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
+        run: python rescore_cheap.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add screens/cheap_options_rescore.md
+          git commit -m "rescore output" && git push
