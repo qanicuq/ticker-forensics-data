@@ -93,6 +93,10 @@ def main():
                              if isinstance(r["ratios_ttm"]["data"], dict) else None}
         result["tickers"][t] = r
 
+    for name, path in [("eod_adjusted_JBL", "historical-price-eod/dividend-adjusted?symbol=JBL&from=2026-12-01"),
+                       ("fx_CNYUSD", "quote?symbol=CNYUSD"), ("fx_EURUSD", "quote?symbol=EURUSD")]:
+        status, body = fmp(path)
+        result[name] = {"http": status, "data": body[:3] if isinstance(body, list) else body}
     json.dump(result, open("tools/fmp_test_results.json", "w"), indent=2, default=str)
     print("done; secret name used:", KEY_NAME)
 
