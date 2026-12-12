@@ -69,3 +69,59 @@ def test_score_calls_falls_back_to_yahoo(monkeypatch):
     monkeypatch.setattr(score_calls, "fmp_bars", fake_fmp({}))
     monkeypatch.setattr(score_calls.yf, "download", lambda *a, **k: bars(4, 2.0))
     assert float(score_calls.download_closes("ZZZ", "2026-12-01").iloc[-1]) == 2.0
+
+def test_diamond_skips_prices_over_a_week_old(monkeypatch):
+    old = bars(250, 12.0)
+    old.index = old.index - pd.offsets.BDay(10)  # FMP's newest day is two weeks back (like DV and TECH on Dec 12 2026)
+    monkeypatch.setitem(sys.modules, "fmp_prices", types.SimpleNamespace(fmp_bars=fake_fmp({"STALE": old, "FRESH": bars(250, 12.0)})))
+    asked = []
+
+    def fake_download(batch, **kw):
+        asked.append(list(batch))
+        y = old.copy()
+        y.index = y.index.tz_localize("America/New_York")  # Yahoo's dates carry a time zone
+        return y  # Yahoo is just as old
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(download=fake_download))
+    out = diamond_screen.get_prices(["STALE", "FRESH"])
+    assert asked == [["STALE"]]  # old FMP price is not used; Yahoo is tried
+    assert set(out) == {"FRESH"}  # Yahoo is old too, so the stock is skipped
+
+def test_diamond_old_fmp_price_replaced_by_fresh_yahoo(monkeypatch):
+    old = bars(250, 12.0)
+    old.index = old.index - pd.offsets.BDay(10)
+    monkeypatch.setitem(sys.modules, "fmp_prices", types.SimpleNamespace(fmp_bars=fake_fmp({"STALE": old})))
+
+    def fake_download(batch, **kw):
+        y = bars(250, 15.0)
+        y.index = y.index.tz_localize("America/New_York")
+        return y
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(download=fake_download))
+    out = diamond_screen.get_prices(["STALE"])
+    assert out["STALE"] == (15.0, str(LAST.date()), 1000.0, 14.0)
+
+def test_cheap_outcome_uses_real_closes(monkeypatch):
+    import datetime as dt
+    import cheap_options
+    exp = LAST.date()
+    asked = {}
+
+    def fake_fmp_bars(t, start, adjusted=True):
+        asked["fmp_adjusted"] = adjusted
+        return bars(5, 20.0)
+    monkeypatch.setattr(cheap_options, "fmp_bars", fake_fmp_bars)
+    row = {"ticker": "AAA", "expiration": str(exp), "strike": "18", "call_mid": "1", "put_mid": "1"}
+    cheap_options.update_outcomes([row], exp + dt.timedelta(days=3))
+    assert asked["fmp_adjusted"] is False and row["close_at_exp"] == 20.0 and row["straddle_value"] == 2.0
+
+    class FakeTicker:
+        def __init__(self, t):
+            pass
+
+        def history(self, **kw):
+            asked["yahoo_auto_adjust"] = kw.get("auto_adjust", True)  # yfinance's own default is True
+            return bars(5, 21.0)
+    monkeypatch.setattr(cheap_options, "fmp_bars", lambda *a, **k: None)
+    monkeypatch.setattr(cheap_options.yf, "Ticker", FakeTicker)
+    row = {"ticker": "BBB", "expiration": str(exp), "strike": "18", "call_mid": "1", "put_mid": "1"}
+    cheap_options.update_outcomes([row], exp + dt.timedelta(days=3))
+    assert asked["yahoo_auto_adjust"] is False and row["close_at_exp"] == 21.0

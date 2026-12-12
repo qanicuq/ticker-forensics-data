@@ -232,6 +232,8 @@ def get_prices(tickers):
         recent = d[[str(x.date()) >= three_mo_ago for x in d.index]]  # same 3-month window as before
         if len(recent) < 20:
             return None
+        if (pd.Timestamp(last_closed) - pd.Timestamp(d.index[-1].date())).days > 7:
+            return None  # newest price over a week old (stopped trading or missing data): skip it (Dec 12 2026)
         low_52w = float(d["Low"].min()) if len(d) >= 240 else None  # None = listed under a year
         return (float(d["Close"].iloc[-1]), str(d.index[-1].date()), float(recent["Volume"].mean()), low_52w)
 

@@ -381,9 +381,11 @@ def update_outcomes(rows: list[dict], today) -> None:
         if exp >= today:
             continue
         try:
-            h = fmp_bars(row["ticker"], exp - timedelta(days=7), adjusted=True)  # FMP first, Yahoo as the backup
+            # real (not dividend-adjusted) closes, to compare with the strike; FMP first, Yahoo as the backup
+            h = fmp_bars(row["ticker"], exp - timedelta(days=7), adjusted=False)
             if h is None:
-                h = yf.Ticker(row["ticker"]).history(start=exp - timedelta(days=7), end=exp + timedelta(days=1))
+                h = yf.Ticker(row["ticker"]).history(start=exp - timedelta(days=7), end=exp + timedelta(days=1),
+                                                     auto_adjust=False)
             closes = h["Close"].dropna()
             closes = closes[[d.date() <= exp for d in closes.index]]
             if closes.empty:
