@@ -86,7 +86,7 @@ def wheel(base):
     md = read(base, "wheel-bot", "STATUS.md")
     asof = re.search(r"Updated (\d{4}-\d\d-\d\d)", md).group(1)
     rows = {m.group(1): (float(m.group(2).replace(",", "")), float(m.group(3)))
-            for m in re.finditer(r"^\| ([\w ()]+?) \| \$([\d,.]+) \| (-?[\d.]+)% \|", md, re.M)}
+            for m in re.finditer(r"^\| ([\w ,()]+?) \| \$([\d,.]+) \| ([+-]?[\d.]+)% \|", md, re.M)}  # "+" returns, commas in names
     spy = next((v for k, v in rows.items() if k.startswith("hold SPY")), None)
     out = []
     for book, label in [("wheel_only", "Wheel Bot: wheel only"), ("core_wheel", "Wheel Bot: SPY core + wheel")]:
