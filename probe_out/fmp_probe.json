@@ -1,0 +1,164 @@
+{
+ "treasury_rates": {
+  "status": 200,
+  "rows": 8,
+  "sample": "[{\"date\": \"2026-12-11\", \"month1\": 4.29, \"month2\": 4.38, \"month3\": 4.37, \"month6\": 4.55, \"year1\": 4.69, \"year2\": 4.74, \"year3\": 4.72, \"year5\": 4.73, \"year7\": 4.8, \"year10\": 4.88, \"year20\": 5.3, \"year30\": 5.26}, {\"date\": \"2026-12-10\", \"month1\": 4.29, \"month2\": 4.38, \"month3\": 4.36, \"month6\": 4.54, \"year1\": 4.7, \"year2\": 4.78, \"year3\": 4.75, \"year5\": 4.78, \"year7\": 4.84, \"year10\": 4.93, \"year20\": 5.35, \"year30\": 5.3}, {\"date\": \"2026-12-09\", \"month1\": 4.3, \"month2\": 4.35, \"month3\": 4.38, \"month6\": 4.54, \"year1\": 4.7, \"year2\": 4.78, \"year3\": 4.74, \"year5\": 4.78, \"year7\": 4.84, \"year10\": 4.92, \"year20\": 5.35, \"year30\": 5.31}]",
+  "limit_headers": {}
+ },
+ "quote_IRX": {
+  "status": 402,
+  "rows": null,
+  "sample": "\"Premium Query Parameter: 'Special Endpoint : This value set for 'symbol' is not available under your current subscription please visit our subscription page to upgrade your plan at https://financialmodelingprep.com/\"",
+  "limit_headers": {}
+ },
+ "quote_GSPC": {
+  "status": 200,
+  "rows": 1,
+  "sample": "[{\"symbol\": \"^GSPC\", \"name\": \"S&P 500\", \"price\": 7066.17, \"changePercentage\": 0.27815, \"change\": 19.6, \"volume\": 3638493000, \"dayLow\": 7029.13, \"dayHigh\": 7124.74, \"yearHigh\": 7844.52, \"yearLow\": 6316.91, \"marketCap\": 0, \"priceAvg50\": 7509.6763, \"priceAvg200\": 7374.051, \"exchange\": \"INDEX\", \"open\": 7035.73, \"previousClose\": 7046.57, \"timestamp\": 1797025192}]",
+  "limit_headers": {}
+ },
+ "quote_SPY": {
+  "status": 200,
+  "rows": 1,
+  "sample": "[{\"symbol\": \"SPY\", \"name\": \"State Street SPDR S&P 500 ETF\", \"price\": 705.29, \"changePercentage\": 0.25444, \"change\": 1.79, \"volume\": 60562516, \"dayLow\": 701.8, \"dayHigh\": 711.43, \"yearHigh\": 781.62, \"yearLow\": 629.28, \"marketCap\": 743577911076, \"priceAvg50\": 748.919, \"priceAvg200\": 735.33685, \"exchange\": \"AMEX\", \"open\": 702.84, \"previousClose\": 703.5, \"timestamp\": 1797022800}]",
+  "limit_headers": {}
+ },
+ "batch_quote": {
+  "status": 402,
+  "rows": null,
+  "sample": "\"Restricted Endpoint: This endpoint is not available under your current subscription please visit our subscription page to upgrade your plan at https://financialmodelingprep.com/\"",
+  "limit_headers": {}
+ },
+ "batch_quote_short": {
+  "status": 402,
+  "rows": null,
+  "sample": "\"Restricted Endpoint: This endpoint is not available under your current subscription please visit our subscription page to upgrade your plan at https://financialmodelingprep.com/\"",
+  "limit_headers": {}
+ },
+ "eod_full_QLD": {
+  "status": 200,
+  "rows": 14,
+  "sample": "[{\"symbol\": \"QLD\", \"date\": \"2026-12-11\", \"open\": 67.68, \"high\": 70.16, \"low\": 67.26, \"close\": 69.11, \"volume\": 6563869, \"change\": 1.43, \"changePercent\": 2.11, \"vwap\": 68.5525}, {\"symbol\": \"QLD\", \"date\": \"2026-12-10\", \"open\": 70.6, \"high\": 72.95, \"low\": 67.28, \"close\": 67.44, \"volume\": 9600620, \"change\": -3.16, \"changePercent\": -4.48, \"vwap\": 69.5675}, {\"symbol\": \"QLD\", \"date\": \"2026-12-09\", \"open\": 70.63, \"high\": 72.51, \"low\": 69.46, \"close\": 72.19, \"volume\": 7026922, \"change\": 1.56, \"changePercent\": 2.21, \"vwap\": 71.1975}]",
+  "limit_headers": {}
+ },
+ "eod_nonsplit_QLD": {
+  "status": 200,
+  "rows": 14,
+  "sample": "[{\"symbol\": \"QLD\", \"date\": \"2026-12-11\", \"adjOpen\": 67.68, \"adjHigh\": 70.16, \"adjLow\": 67.26, \"adjClose\": 69.11, \"volume\": 6563869}, {\"symbol\": \"QLD\", \"date\": \"2026-12-10\", \"adjOpen\": 70.6, \"adjHigh\": 72.95, \"adjLow\": 67.28, \"adjClose\": 67.44, \"volume\": 9600620}, {\"symbol\": \"QLD\", \"date\": \"2026-12-09\", \"adjOpen\": 70.63, \"adjHigh\": 72.51, \"adjLow\": 69.46, \"adjClose\": 72.19, \"volume\": 7026922}]",
+  "limit_headers": {}
+ },
+ "eod_divadj_QLD": {
+  "status": 200,
+  "rows": 14,
+  "sample": "[{\"symbol\": \"QLD\", \"date\": \"2026-12-11\", \"adjOpen\": 67.68, \"adjHigh\": 70.16, \"adjLow\": 67.26, \"adjClose\": 69.11, \"volume\": 6563869}, {\"symbol\": \"QLD\", \"date\": \"2026-12-10\", \"adjOpen\": 70.6, \"adjHigh\": 72.95, \"adjLow\": 67.28, \"adjClose\": 67.44, \"volume\": 9600620}, {\"symbol\": \"QLD\", \"date\": \"2026-12-09\", \"adjOpen\": 70.63, \"adjHigh\": 72.51, \"adjLow\": 69.46, \"adjClose\": 72.19, \"volume\": 7026922}]",
+  "limit_headers": {}
+ },
+ "eod_light_SPY": {
+  "status": 200,
+  "rows": 8,
+  "sample": "[{\"symbol\": \"SPY\", \"date\": \"2026-12-11\", \"price\": 705.29, \"volume\": 61188926}, {\"symbol\": \"SPY\", \"date\": \"2026-12-10\", \"price\": 703.5, \"volume\": 69841500}, {\"symbol\": \"SPY\", \"date\": \"2026-12-09\", \"price\": 724.75, \"volume\": 46578800}]",
+  "limit_headers": {}
+ },
+ "eod_full_IRX": {
+  "status": 402,
+  "rows": null,
+  "sample": "\"Premium Query Parameter: 'Special Endpoint : This value set for 'symbol' is not available under your current subscription please visit our subscription page to upgrade your plan at https://financialmodelingprep.com/\"",
+  "limit_headers": {}
+ },
+ "intraday_30m_QLD": {
+  "status": 200,
+  "rows": 39,
+  "sample": "[{\"date\": \"2026-12-11 15:30:00\", \"open\": 68.87, \"low\": 68.85, \"high\": 69.37, \"close\": 69.15, \"volume\": 811185}, {\"date\": \"2026-12-11 15:00:00\", \"open\": 69.21, \"low\": 68.82, \"high\": 69.21, \"close\": 68.85, \"volume\": 124896}, {\"date\": \"2026-12-11 14:30:00\", \"open\": 69.41, \"low\": 69.21, \"high\": 69.58, \"close\": 69.25, \"volume\": 188140}]",
+  "limit_headers": {}
+ },
+ "earnings_calendar": {
+  "status": 200,
+  "rows": 349,
+  "sample": "[{\"symbol\": \"USBC\", \"date\": \"2026-12-25\", \"epsActual\": null, \"epsEstimated\": -2.8, \"revenueActual\": null, \"revenueEstimated\": 3000000, \"lastUpdated\": \"2026-11-20\"}, {\"symbol\": \"SRXH\", \"date\": \"2026-12-25\", \"epsActual\": null, \"epsEstimated\": null, \"revenueActual\": null, \"revenueEstimated\": null, \"lastUpdated\": \"2026-12-09\"}, {\"symbol\": \"TKSHF\", \"date\": \"2026-12-25\", \"epsActual\": null, \"epsEstimated\": null, \"revenueActual\": null, \"revenueEstimated\": 771849900, \"lastUpdated\": \"2026-12-05\"}]",
+  "limit_headers": {}
+ },
+ "earnings_AAPL": {
+  "status": 200,
+  "rows": 4,
+  "sample": "[{\"symbol\": \"AAPL\", \"date\": \"2027-02-04\", \"epsActual\": null, \"epsEstimated\": 2.94, \"revenueActual\": null, \"revenueEstimated\": 156172600000, \"lastUpdated\": \"2026-12-09\"}, {\"symbol\": \"AAPL\", \"date\": \"2026-11-02\", \"epsActual\": 2.05, \"epsEstimated\": 1.99, \"revenueActual\": 114477000000, \"revenueEstimated\": 113404200000, \"lastUpdated\": \"2026-12-12\"}, {\"symbol\": \"AAPL\", \"date\": \"2026-07-30\", \"epsActual\": 2.02, \"epsEstimated\": 1.89, \"revenueActual\": 109417000000, \"revenueEstimated\": 109038900000, \"lastUpdated\": \"2026-10-30\"}]",
+  "limit_headers": {}
+ },
+ "dividends_AAPL": {
+  "status": 200,
+  "rows": 4,
+  "sample": "[{\"symbol\": \"AAPL\", \"date\": \"2026-11-12\", \"recordDate\": \"2026-11-12\", \"paymentDate\": \"2026-11-16\", \"declarationDate\": \"2026-11-02\", \"adjDividend\": 0.27, \"dividend\": 0.27, \"yield\": 0.30151036970243467, \"frequency\": \"Quarterly\"}, {\"symbol\": \"AAPL\", \"date\": \"2026-08-10\", \"recordDate\": \"2026-08-10\", \"paymentDate\": \"2026-08-13\", \"declarationDate\": \"2026-07-30\", \"adjDividend\": 0.27, \"dividend\": 0.27, \"yield\": 0.3438655680269902, \"frequency\": \"Quarterly\"}, {\"symbol\": \"AAPL\", \"date\": \"2026-05-11\", \"recordDate\": \"2026-05-11\", \"paymentDate\": \"2026-05-14\", \"declarationDate\": \"2026-04-30\", \"adjDividend\": 0.27, \"dividend\": 0.27, \"yield\": 0.3587535875358754, \"frequency\": \"Quarterly\"}]",
+  "limit_headers": {}
+ },
+ "dividends_calendar": {
+  "status": 200,
+  "rows": 871,
+  "sample": "[{\"symbol\": \"CEBCF\", \"date\": \"2026-12-24\", \"recordDate\": \"2026-12-24\", \"paymentDate\": \"2027-01-28\", \"declarationDate\": \"\", \"adjDividend\": 0.012164, \"dividend\": 0.012164, \"yield\": 6.418285714285714, \"frequency\": \"Semi-Annual\"}, {\"symbol\": \"CHAD\", \"date\": \"2026-12-24\", \"recordDate\": \"2026-12-24\", \"paymentDate\": \"2026-12-28\", \"declarationDate\": \"2026-11-16\", \"adjDividend\": 0.0053, \"dividend\": 0.0053, \"yield\": 4.106474820143886, \"frequency\": \"Daily\"}, {\"symbol\": \"FHN-PE\", \"date\": \"2026-12-24\", \"recordDate\": \"2026-12-24\", \"paymentDate\": \"2027-01-11\", \"declarationDate\": \"\", \"adjDividend\": 0.40625, \"dividend\": 0.40625, \"yield\": 8.040573973280555, \"frequency\": \"Quarterly\"}]",
+  "limit_headers": {}
+ },
+ "splits_AAPL": {
+  "status": 200,
+  "rows": 5,
+  "sample": "[{\"symbol\": \"AAPL\", \"date\": \"2020-08-31\", \"numerator\": 4, \"denominator\": 1, \"splitType\": \"stock-split\"}, {\"symbol\": \"AAPL\", \"date\": \"2014-06-09\", \"numerator\": 7, \"denominator\": 1, \"splitType\": \"stock-split\"}, {\"symbol\": \"AAPL\", \"date\": \"2005-02-28\", \"numerator\": 2, \"denominator\": 1, \"splitType\": \"stock-split\"}]",
+  "limit_headers": {}
+ },
+ "holidays_NYSE": {
+  "status": 200,
+  "rows": 12,
+  "sample": "[{\"exchange\": \"NYSE\", \"date\": \"2026-11-27\", \"name\": \"Day after Thanksgiving (early close)\", \"isClosed\": null, \"adjOpenTime\": null, \"adjCloseTime\": \"13:00\", \"isFullyClosed\": false}, {\"exchange\": \"NYSE\", \"date\": \"2026-11-26\", \"name\": \"Thanksgiving Day\", \"isClosed\": true, \"adjOpenTime\": null, \"adjCloseTime\": null}, {\"exchange\": \"NYSE\", \"date\": \"2026-09-07\", \"name\": \"Labor Day\", \"isClosed\": true, \"adjOpenTime\": null, \"adjCloseTime\": null}]",
+  "limit_headers": {}
+ },
+ "market_hours_NYSE": {
+  "status": 200,
+  "rows": 1,
+  "sample": "[{\"exchange\": \"NYSE\", \"name\": \"New York Stock Exchange\", \"openingHour\": \"CLOSED\", \"closingHour\": \"CLOSED\", \"timezone\": \"America/New_York\", \"isMarketOpen\": false}]",
+  "limit_headers": {}
+ },
+ "etf_holdings_SPY": {
+  "status": 402,
+  "rows": null,
+  "sample": "\"Restricted Endpoint: This endpoint is not available under your current subscription please visit our subscription page to upgrade your plan at https://financialmodelingprep.com/\"",
+  "limit_headers": {}
+ },
+ "etf_info_SPY": {
+  "status": 200,
+  "rows": 1,
+  "sample": "[{\"symbol\": \"SPY\", \"name\": \"State Street SPDR S&P 500 ETF\", \"description\": \"SPY is the best-recognized and oldest US listed ETF and typically tops rankings for largest AUM and greatest trading volume. The fund tracks the massively popular US index, the S&P 500. Few realize that S&P's index committee chooses 500 securities to represent the US large-cap space - not necessarily the 500 largest by market cap, which can lead to some omissions of single names. Still, the index offers outstanding exposure to the US large-cap space. It's important to note, SPY is a unit investment trust, an older but entirely viable structure. As a UIT, SPY must fully replicate its index (it probably would anyway) and forgo the small risk and reward of securities lending. It also can`t reinvest portfolio dividends between distributions, the resulting cash drag will slightly hurt performance in up markets and help in downtrends. SPY is a favored vanilla trading vehicle.\", \"isin\": \"US78462F1030\", \"assetClass\": \"Equity\", \"securityCusip\": \"78462F103\", \"domicile\": \"US\", \"website\": \"https://www.ssga.com/us/en/institutional/etfs/state-street-spdr-sp-500-etf-trust-spy\", \"etfCompany\": \"SPDR\", \"expenseRatio\": 0.09, \"assetsUnderManagement\": 741806710000, \"avgVolume\": 46474692, \"inceptionDate\": \"1993-01-22\", \"nav\": 703.61, \"navCurrency\": \"USD\", \"holdingsCount\": 504, \"isActivelyTrading\": true, \"updatedAt\": \"2026-12-12T08:18:10.111Z\", \"sectorsList\": [{\"industry\": \"Technology\", \"exposure\": 34.43}, {\"industry\": \"Fin",
+  "limit_headers": {}
+ },
+ "sector_pe": {
+  "status": 200,
+  "rows": 11,
+  "sample": "[{\"date\": \"2026-12-11\", \"sector\": \"Basic Materials\", \"exchange\": \"NASDAQ\", \"pe\": 26.821338835267696}, {\"date\": \"2026-12-11\", \"sector\": \"Communication Services\", \"exchange\": \"NASDAQ\", \"pe\": 18.012138557308223}, {\"date\": \"2026-12-11\", \"sector\": \"Consumer Cyclical\", \"exchange\": \"NASDAQ\", \"pe\": 66.17359415239275}]",
+  "limit_headers": {}
+ },
+ "ratios_ttm_SPY": {
+  "status": 200,
+  "rows": 0,
+  "sample": "[]",
+  "limit_headers": {}
+ },
+ "key_metrics_ttm_SPY": {
+  "status": 200,
+  "rows": 0,
+  "sample": "[]",
+  "limit_headers": {}
+ },
+ "sp500_constituents": {
+  "status": 402,
+  "rows": null,
+  "sample": "\"Restricted Endpoint: This endpoint is not available under your current subscription please visit our subscription page to upgrade your plan at https://financialmodelingprep.com/\"",
+  "limit_headers": {}
+ },
+ "options_chain": {
+  "status": 404,
+  "rows": 0,
+  "sample": "[]",
+  "limit_headers": {}
+ },
+ "profile_AAPL": {
+  "status": 200,
+  "rows": 1,
+  "sample": "[{\"symbol\": \"AAPL\", \"price\": 338.65, \"marketCap\": 4921329530000, \"beta\": 1.071, \"lastDividend\": 1.07, \"range\": \"243.42-360.83\", \"change\": -2.78, \"changePercentage\": -0.81422, \"volume\": 40734396, \"averageVolume\": 42434937, \"companyName\": \"Apple Inc.\", \"currency\": \"USD\", \"cik\": \"0000320193\", \"isin\": \"US0378331005\", \"cusip\": \"037833100\", \"exchangeFullName\": \"NASDAQ Global Select\", \"exchange\": \"NASDAQ\", \"industry\": \"Consumer Electronics\", \"website\": \"https://www.apple.com\", \"description\": \"Apple Inc. is a global technology corporation that specializes in the conceptualization, production, and sale of a diverse suite of electronic devices. Its comprehensive hardware lineup features the well-known iPhone smartphones, Mac personal computers, and versatile iPad tablets. The company also supplies a range of wearables, smart home products, and accessories, including AirPods, Apple TV, Apple Watch, items from the Beats brand, and HomePod speakers. Beyond its device offerings, Apple delivers essential support services like AppleCare and robust cloud solutions. It oversees key digital platforms, prominently the App Store, which acts as a central hub for customers to discover and download countless applications and digital content, from e-books and music to videos, games, and podcasts. The company also generates revenue via advertising, leveraging both its proprietary ad platforms and third-party licensing deals. Apple's ecosystem is further bolstered by a wide array of subscription-based ",
+  "limit_headers": {}
+ }
+}
