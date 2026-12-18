@@ -1282,6 +1282,23 @@ def news_about(title):
         return False
     years = [int(y) for y in re.findall(r"\b(?:Q[1-4]|FY|fiscal(?: year)?) ?((?:19|20)\d\d)\b", title, re.I)]
     return not (years and max(years) < datetime.now(timezone.utc).year - 2)
+def news_get(params, tries=4, sleep=time.sleep):
+    """Google News search, tried up to 4 times. Several packets built at once can make Google answer
+    "429 Too Many Requests" (JBL, Dec 18 2026: 5 packets, 25 searches in 8 seconds), so wait 10, 20, 30 s
+    (or Google's own Retry-After, up to 60 s) and try again. The last failure is raised as before."""
+    for attempt in range(tries):
+        try:
+            r = requests.get("https://news.google.com/rss/search", params=params, headers={"User-Agent": "Mozilla/5.0 (ticker-forensics-data packet)"}, timeout=20)
+            r.raise_for_status()
+            return r
+        except Exception as e:
+            if attempt == tries - 1:
+                raise
+            wait = 10 * (attempt + 1)
+            retry_after = getattr(getattr(e, "response", None), "headers", {}).get("Retry-After", "")
+            if str(retry_after).isdigit():
+                wait = min(max(int(retry_after), wait), 60)
+            sleep(wait)
 news_items = []
 news_seen = set()
 news_dropped = 0
@@ -1289,8 +1306,7 @@ for query in NEWS_QUERIES:
     news_days = 100 if query == f"{company_name} earnings" else 30  # the last quarterly report is often more than 30 days old
     news_cutoff = datetime.now(timezone.utc) - timedelta(days=news_days)
     try:
-        r = requests.get("https://news.google.com/rss/search", params={"q": query + f" when:{news_days}d", "hl": "en-US", "gl": "US", "ceid": "US:en"}, headers={"User-Agent": "Mozilla/5.0 (ticker-forensics-data packet)"}, timeout=20)
-        r.raise_for_status()
+        r = news_get({"q": query + f" when:{news_days}d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
         root = ET.fromstring(r.content)
         for it in root.iter("item"):
             title = (it.findtext("title") or "").strip()
@@ -1314,7 +1330,7 @@ for query in NEWS_QUERIES:
             news_seen.add(key)
             news_items.append({"date": dt.strftime("%Y-%m-%d") if dt else None, "source": source, "title": title, "link": link, "query": query})
     except Exception as e:
-        packet["errors"].append(f"news ({query}): {type(e).__name__}: {str(e)[:120]}")
+        packet["errors"].append(f"news ({query}): can not verify news after 4 tries: {type(e).__name__}: {str(e)[:120]}")
 news_items.sort(key=lambda x: x["date"] or "", reverse=True)
 packet["news"] = {"source": "Google News RSS", "window": "last 30 days (earnings search: last 100 days)", "queries": NEWS_QUERIES, "count": len(news_items), "dropped_not_about_company": news_dropped, "items": news_items}
 # ---------- 7. Latest earnings press release (8-K item 2.02, exhibit EX-99.1) ----------
