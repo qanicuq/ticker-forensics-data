@@ -1299,14 +1299,30 @@ def news_get(params, tries=4, sleep=time.sleep):
             if str(retry_after).isdigit():
                 wait = min(max(int(retry_after), wait), 60)
             sleep(wait)
+def carry_over_news(path, news):
+    """All news searches failed: keep the headlines of the last saved packet (labeled with when they were
+    collected) instead of saving a packet with no news. JBL, Dec 18 2026: Google answered 503 to every search."""
+    try:
+        old = json.loads(Path(path).read_text())
+        old_news = old.get("news") or {}
+        if not old_news.get("items"):
+            return news
+    except Exception:
+        return news
+    when = old.get("generated_utc")
+    return {**news, "count": len(old_news["items"]), "dropped_not_about_company": old_news.get("dropped_not_about_company", 0),
+            "items": old_news["items"], "carried_over_from": when,
+            "note": f"Today's news searches all failed; these headlines are from the earlier packet built {when} UTC"}
 news_items = []
 news_seen = set()
 news_dropped = 0
+news_tries = 4
+news_failed = 0
 for query in NEWS_QUERIES:
     news_days = 100 if query == f"{company_name} earnings" else 30  # the last quarterly report is often more than 30 days old
     news_cutoff = datetime.now(timezone.utc) - timedelta(days=news_days)
     try:
-        r = news_get({"q": query + f" when:{news_days}d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+        r = news_get({"q": query + f" when:{news_days}d", "hl": "en-US", "gl": "US", "ceid": "US:en"}, tries=news_tries)
         root = ET.fromstring(r.content)
         for it in root.iter("item"):
             title = (it.findtext("title") or "").strip()
@@ -1330,9 +1346,13 @@ for query in NEWS_QUERIES:
             news_seen.add(key)
             news_items.append({"date": dt.strftime("%Y-%m-%d") if dt else None, "source": source, "title": title, "link": link, "query": query})
     except Exception as e:
-        packet["errors"].append(f"news ({query}): can not verify news after 4 tries: {type(e).__name__}: {str(e)[:120]}")
+        packet["errors"].append(f"news ({query}): can not verify news after {news_tries} tr{'ies' if news_tries > 1 else 'y'}: {type(e).__name__}: {str(e)[:120]}")
+        news_failed += 1
+        news_tries = 1  # Google is down or blocking: don't wait another minute on each search (8-minute packet, JBL Dec 18)
 news_items.sort(key=lambda x: x["date"] or "", reverse=True)
 packet["news"] = {"source": "Google News RSS", "window": "last 30 days (earnings search: last 100 days)", "queries": NEWS_QUERIES, "count": len(news_items), "dropped_not_about_company": news_dropped, "items": news_items}
+if news_failed == len(NEWS_QUERIES):
+    packet["news"] = carry_over_news(OUT_PATH, packet["news"])
 # ---------- 7. Latest earnings press release (8-K item 2.02, exhibit EX-99.1) ----------
 # Foreign filers announce results on a 6-K instead, which has no item numbers, so the 6-K's own documents are read
 RESULTS_RE = (r"financial results|(?:results|report) for the (?:first|second|third|fourth|full|quarter|half|three|six|nine|twelve)|"
