@@ -1119,6 +1119,11 @@ def cmd_trigger(final_path, ticker, check=None):
                     why = "data hold: " + dhold["note"].split("No paper-bot trigger: ", 1)[-1].rstrip(".")
                 elif X is None or stop is None or target is None:
                     why = "the report has no complete entry, stop and target"
+                elif ep.get("entryType") == "chart":  # SKILL.md section 6: buy only at about two-thirds of estimated value or less (user 2026-12-18)
+                    bb = num(A.get("buyBelow"))
+                    why = (f"the entry {money(X)} is chart-based, not a value bargain"
+                           + (f" (value buy-below {money(bb)})" if bb is not None else "")
+                           + "; SKILL.md buys only at about two-thirds of estimated value or less")
                 elif target < X * 1.1 and cheap_first:  # the "no longer cheap" line replaced the value target (ELF, Nov 2026)
                     ce_ = ep.get("cheapExit") or {}
                     where = "is already below" if target < X else "is less than 10% above"  # ELF Nov 26 2026: $105.38 vs entry $108.93
