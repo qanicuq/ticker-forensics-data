@@ -11,6 +11,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -226,6 +227,14 @@ def pick_expiration(expirations, today):
     return best
 
 
+def expirations_to_try(expirations, today):
+    """The expiration closest to 30 days, then the closest monthly one as a backup when that is a different date
+    (weekly options often trade too little to pass the checks). Both 20 to 45 days out (Dec 2026)."""
+    first = pick_expiration(expirations, today)
+    monthly = pick_expiration([e for e in expirations or [] if key(e, "expiration-type") == "Regular"], today)
+    return [e for e in (first, monthly if monthly is not first else None) if e is not None]
+
+
 def standard_chain(payload):
     for item in items_of(payload):
         if key(item, "option-chain-type") == "Standard":
@@ -339,6 +348,71 @@ def fmp_earnings_dates(ticker):
         return None
 
 
+def earnings_check(ticker, mitem, today, tk):
+    """(report dates found, unknown). tastytrade first, then FMP, then Yahoo. unknown is True when no source
+    gives a next report date, or when the past month could not be checked (Dec 2026)."""
+    dates = []
+    earnings = key(mitem, "earnings") if mitem else None
+    ed = parse_date(key(earnings, "expected-report-date"))
+    # tastytrade often still shows the LAST report's date (seen Dec 12 2026: IRM Nov 5, KO Oct 27);
+    # only a date from today on says anything about the next report
+    if ed is not None and ed >= today:
+        dates.append(ed)
+    try:
+        past_json = tt_get(
+            "/market-metrics/historic-corporate-events/earnings-reports/"
+            + urllib.parse.quote(tt_symbol(ticker), safe=""),
+            {"start-date": (today - timedelta(days=31)).isoformat()},
+        )
+        past = [parse_date(key(ev, "occurred-date")) for ev in items_of(past_json)]
+        dates += [d for d in past if d is not None and d <= today]
+        past_usable = True
+    except Exception:
+        past_usable = False
+
+    def next_known():
+        return any(d >= today for d in dates)
+
+    if past_usable and (next_known() or reports_near(dates, today, today)):
+        return dates, False
+    backup = fmp_earnings_dates(ticker) or []  # FMP first (past and future report dates)
+    dates += backup
+    if not backup or not next_known():  # Yahoo only when FMP has nothing, or only old dates
+        try:
+            ed_df = tk.get_earnings_dates(limit=8)
+            backup = backup + [ts.date() for ts in ed_df.index]
+            dates += backup
+        except Exception:
+            pass
+    return dates, not next_known() or not (past_usable or backup)
+
+
+def reports_near(dates, today, exp_date):
+    """True when a report came out in the last 31 days or is due by expiration."""
+    return any(today - timedelta(days=31) <= d <= exp_date for d in dates)
+
+
+HISTORY_PATH = "screens/iv_history.csv"
+HISTORY_FIELDS = ["ticker", "date", "iv", "hv20", "cheap_ratio", "time", "expiration", "alert"]
+
+
+def append_history(results, now):
+    """Add this scan's rows. time, expiration and alert (Y = passed every alert rule) were added Dec 2026 to compare
+    the late-morning scan with the afternoon one; older rows keep them blank."""
+    old = []
+    if os.path.exists(HISTORY_PATH):
+        with open(HISTORY_PATH, newline="") as f:
+            old = list(csv.reader(f))[1:]
+    with open(HISTORY_PATH, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(HISTORY_FIELDS)
+        for row in old:
+            writer.writerow(row + [""] * (len(HISTORY_FIELDS) - len(row)))
+        for r in results:  # cheap_ratio = IV / HV20, as before
+            writer.writerow([r["ticker"], now.date().isoformat(), r["iv"], r["hv20"], r["ratio20"],
+                             now.strftime("%H:%M"), r["expiration"], "Y" if is_cheap(r) else ""])
+
+
 def get_sp500() -> list[str]:
     url = "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv"
     resp = requests.get(url, timeout=30)
@@ -448,7 +522,8 @@ def main():
         metrics = {}; print("market-metrics failed; using fallbacks")
 
     ny = ZoneInfo("America/New_York")
-    today_ny = datetime.now(ny).date()
+    now_ny = datetime.now(ny)
+    today_ny = now_ny.date()
 
     # Risk-free rate: FMP's 3-month Treasury yield; Yahoo's ^IRX only as the backup (Dec 2026)
     rates = fmp_get("treasury-rates", **{"from": str(today_ny - timedelta(days=10)), "to": str(today_ny)})
@@ -479,9 +554,8 @@ def main():
 
     results = []
     errors = 0
-    earnings_skipped = 0
-    stale_skipped = 0
-    oi_skipped = 0
+    fails = Counter()  # why each expiration was turned down, for the run log
+    monthly_used = 0
     scanned = 0
 
     for ticker in full:
@@ -524,174 +598,131 @@ def main():
             chain = standard_chain(chain_json)
             if chain is None:
                 continue
-            chosen = pick_expiration(key(chain, "expirations") or [], today_ny)
-            if chosen is None:
+            choices = expirations_to_try(key(chain, "expirations") or [], today_ny)
+            if not choices:
                 continue
-            best_exp = str(key(chosen, "expiration-date"))[:10]
-            exp_date = datetime.strptime(best_exp, "%Y-%m-%d").date()
-            days_to_exp = (exp_date - today_ny).days
-            t_years = days_to_exp / 365.0
-
-            # Earnings: tastytrade future date, then tastytrade past reports, then Yahoo.
-            earnings_unknown = False
-            skip_earnings = False
-            fmp_dates = None
-            future_usable = False
-            past_usable = False
             mitem = metrics.get(tt_symbol(ticker))
-            earnings = key(mitem, "earnings") if mitem else None
-            if isinstance(earnings, dict):
-                ed = parse_date(key(earnings, "expected-report-date"))
-                # tastytrade often still shows the LAST report's date (seen Dec 12 2026: IRM Nov 5, KO Oct 27);
-                # only a date from today on says anything about the next report
-                future_usable = ed is not None and ed >= today_ny
-                if ed is not None and today_ny <= ed <= exp_date:
-                    skip_earnings = True
-            if not skip_earnings:
-                try:
-                    past_json = tt_get(
-                        "/market-metrics/historic-corporate-events/earnings-reports/"
-                        + urllib.parse.quote(tt_symbol(ticker), safe=""),
-                        {"start-date": (today_ny - timedelta(days=31)).isoformat()},
-                    )
-                    past_usable = True
-                    window_start = today_ny - timedelta(days=31)
-                    for ev in items_of(past_json):
-                        od = parse_date(key(ev, "occurred-date"))
-                        if od is not None and window_start <= od <= today_ny:
-                            skip_earnings = True
-                            break
-                except Exception:
-                    past_usable = False
-            if not skip_earnings and (not future_usable or not past_usable):
-                fmp_dates = fmp_earnings_dates(ticker)
-                if fmp_dates is not None:  # FMP first (past and future report dates); Yahoo only as the backup
-                    window_start = today_ny - timedelta(days=31)
-                    skip_earnings = any(window_start <= d <= exp_date for d in fmp_dates)
-            if not skip_earnings and (not future_usable or not past_usable) and fmp_dates is None:
-                try:
-                    ed_df = tk.get_earnings_dates(limit=8)
-                    if ed_df is None or ed_df.empty:
-                        earnings_unknown = True
-                    else:
-                        window_start = today_ny - timedelta(days=31)
-                        for ts in ed_df.index:
-                            if window_start <= ts.date() <= exp_date:
-                                skip_earnings = True
-                                break
-                except Exception:
-                    earnings_unknown = True
-            if skip_earnings:
-                earnings_skipped += 1
-                continue
+            report_dates, earnings_unknown = earnings_check(ticker, mitem, today_ny, tk)
 
-            strike_hit = nearest_strike(key(chosen, "strikes") or [], close_px)
-            if strike_hit is None:
-                continue
-            atm_strike, call_sym, put_sym = strike_hit
-            quotes = tt_get("/market-data/by-type", {
-                "equity": tt_symbol(ticker),
-                "equity-option": call_sym + "," + put_sym,
-            })
-            by_sym = index_quotes(quotes)
-            eq = find_quote(by_sym, tt_symbol(ticker))
-            call_q = find_quote(by_sym, call_sym)
-            put_q = find_quote(by_sym, put_sym)
-            if eq is None or call_q is None or put_q is None:
-                continue
-            spot = stock_spot(eq)
-            if spot < 5.0:
-                continue
-            now_utc = datetime.now(timezone.utc)
-            if quote_stale(eq, now_utc) or quote_stale(call_q, now_utc) or quote_stale(put_q, now_utc):
-                stale_skipped += 1
-                continue
-            call_mid = option_mid(call_q)
-            put_mid = option_mid(put_q)
-            if call_mid is None or put_mid is None:
-                continue
-
-            # Open interest: tastytrade's quote first; Yahoo's chain only when tastytrade gives none (Dec 2026)
-            call_row = {"openInterest": key(call_q, "open-interest")}
-            put_row = {"openInterest": key(put_q, "open-interest")}
-            if call_row["openInterest"] is None or put_row["openInterest"] is None:
-                try:
-                    ychain = tk.option_chain(best_exp)
-                    call_row = row_for_strike(ychain.calls, atm_strike)
-                    put_row = row_for_strike(ychain.puts, atm_strike)
-                except Exception:
-                    oi_skipped += 1
-                    continue
-                if call_row is None or put_row is None:
-                    oi_skipped += 1
+            # "continue" below moves on to the backup expiration; the first one that passes every check is used
+            for i, chosen in enumerate(choices):
+                which = "monthly backup" if i else "closest"
+                best_exp = str(key(chosen, "expiration-date"))[:10]
+                exp_date = datetime.strptime(best_exp, "%Y-%m-%d").date()
+                days_to_exp = (exp_date - today_ny).days
+                t_years = days_to_exp / 365.0
+                if reports_near(report_dates, today_ny, exp_date):
+                    fails[which + ": earnings"] += 1
                     continue
 
-            def open_interest(row):
-                v = row.get("openInterest", 0)
-                try:
-                    f = float(v)
-                except (TypeError, ValueError):
-                    return 0
-                if math.isnan(f):
-                    return 0
-                return int(f)
+                strike_hit = nearest_strike(key(chosen, "strikes") or [], close_px)
+                if strike_hit is None:
+                    fails[which + ": no strike"] += 1
+                    continue
+                atm_strike, call_sym, put_sym = strike_hit
+                quotes = tt_get("/market-data/by-type", {
+                    "equity": tt_symbol(ticker),
+                    "equity-option": call_sym + "," + put_sym,
+                })
+                by_sym = index_quotes(quotes)
+                eq = find_quote(by_sym, tt_symbol(ticker))
+                call_q = find_quote(by_sym, call_sym)
+                put_q = find_quote(by_sym, put_sym)
+                if eq is None or call_q is None or put_q is None:
+                    fails[which + ": no quote"] += 1
+                    continue
+                spot = stock_spot(eq)
+                if spot < 5.0:
+                    continue
+                now_utc = datetime.now(timezone.utc)
+                if quote_stale(eq, now_utc) or quote_stale(call_q, now_utc) or quote_stale(put_q, now_utc):
+                    fails[which + ": old quote"] += 1
+                    continue
+                call_mid = option_mid(call_q)
+                put_mid = option_mid(put_q)
+                if call_mid is None or put_mid is None:
+                    fails[which + ": bid/ask gap"] += 1
+                    continue
 
-            if open_interest(call_row) < 100 or open_interest(put_row) < 100:
-                continue
+                # Open interest: tastytrade's quote first; Yahoo's chain only when tastytrade gives none (Dec 2026)
+                call_row = {"openInterest": key(call_q, "open-interest")}
+                put_row = {"openInterest": key(put_q, "open-interest")}
+                if call_row["openInterest"] is None or put_row["openInterest"] is None:
+                    try:
+                        ychain = tk.option_chain(best_exp)
+                        call_row = row_for_strike(ychain.calls, atm_strike)
+                        put_row = row_for_strike(ychain.puts, atm_strike)
+                    except Exception:
+                        fails[which + ": open interest"] += 1
+                        continue
+                    if call_row is None or put_row is None:
+                        fails[which + ": open interest"] += 1
+                        continue
 
-            # IV
-            call_iv = implied_vol(spot, atm_strike, t_years, rf, call_mid, True)
-            put_iv = implied_vol(spot, atm_strike, t_years, rf, put_mid, False)
-            if call_iv is None or put_iv is None:
-                continue
-            iv = (call_iv + put_iv) / 2.0
-            ratio = iv / hv_low  # against the LOWEST of the 10/20/50/100-day volatility
-            if ratio is None or math.isnan(ratio):
-                continue
-            ratio_ex = iv / hv20_ex if hv20_ex > 0 else 999.0
+                def open_interest(row):
+                    v = row.get("openInterest", 0)
+                    try:
+                        f = float(v)
+                    except (TypeError, ValueError):
+                        return 0
+                    if math.isnan(f):
+                        return 0
+                    return int(f)
 
-            results.append({
-                "ticker": ticker,
-                "spot": round(spot, 2),
-                "expiration": best_exp,
-                "days": days_to_exp,
-                "strike": atm_strike,
-                "call_mid": round(call_mid, 2),
-                "put_mid": round(put_mid, 2),
-                "iv": round(iv, 4),
-                "hv20": round(hv20, 4),
-                "hv10": round(hvs[10], 4),
-                "hv50": round(hvs[50], 4),
-                "hv100": round(hvs[100], 4),
-                "hv_low": round(hv_low, 4),
-                "ratio20": round(iv / hv20, 4),
-                "iv_pct": iv_percentile(mitem),
-                "ratio": round(ratio, 4),
-                "ratio_ex": round(ratio_ex, 4),
-                "your_list": ticker in your_list,
-                "earnings_unknown": earnings_unknown,
-            })
+                if open_interest(call_row) < 100 or open_interest(put_row) < 100:
+                    fails[which + ": open interest"] += 1
+                    continue
+
+                # IV
+                call_iv = implied_vol(spot, atm_strike, t_years, rf, call_mid, True)
+                put_iv = implied_vol(spot, atm_strike, t_years, rf, put_mid, False)
+                if call_iv is None or put_iv is None:
+                    fails[which + ": no IV"] += 1
+                    continue
+                iv = (call_iv + put_iv) / 2.0
+                ratio = iv / hv_low  # against the LOWEST of the 10/20/50/100-day volatility
+                if ratio is None or math.isnan(ratio):
+                    continue
+                ratio_ex = iv / hv20_ex if hv20_ex > 0 else 999.0
+
+                results.append({
+                    "ticker": ticker,
+                    "spot": round(spot, 2),
+                    "expiration": best_exp,
+                    "days": days_to_exp,
+                    "strike": atm_strike,
+                    "call_mid": round(call_mid, 2),
+                    "put_mid": round(put_mid, 2),
+                    "iv": round(iv, 4),
+                    "hv20": round(hv20, 4),
+                    "hv10": round(hvs[10], 4),
+                    "hv50": round(hvs[50], 4),
+                    "hv100": round(hvs[100], 4),
+                    "hv_low": round(hv_low, 4),
+                    "ratio20": round(iv / hv20, 4),
+                    "iv_pct": iv_percentile(mitem),
+                    "ratio": round(ratio, 4),
+                    "ratio_ex": round(ratio_ex, 4),
+                    "your_list": ticker in your_list,
+                    "earnings_unknown": earnings_unknown,
+                })
+                monthly_used += i
+                break
         except Exception as e:
             errors += 1
             # print(f"Error on {ticker}: {e}")  # keep quiet unless debugging
             continue
 
     print(f"Scanned: {scanned}, passed: {len(results)}, errors: {errors}")
-    print(f"Skipped for earnings: {earnings_skipped}; stale_skipped: {stale_skipped}; oi_skipped: {oi_skipped}")
+    print(f"Listed on the monthly backup expiration: {monthly_used}")
+    for reason, n in sorted(fails.items()):
+        print(f"Turned down, {reason}: {n}")
 
     if errors > len(full) / 2:
         print(f"Too many errors: {errors}")
         sys.exit(1)
 
-    # Append to history
-    hist_path = "screens/iv_history.csv"
-    file_exists = os.path.exists(hist_path)
-    with open(hist_path, "a", newline="") as f:
-        writer = csv.writer(f)
-        if not file_exists:
-            writer.writerow(["ticker", "date", "iv", "hv20", "cheap_ratio"])
-        for r in results:
-            writer.writerow([r["ticker"], today_ny.isoformat(), r["iv"], r["hv20"], r["ratio20"]])  # IV / HV20, as before
+    append_history(results, now_ny)
 
     results_sorted = sorted(results, key=lambda x: x["ratio"])
 
@@ -708,6 +739,7 @@ def main():
     alert_rows = read_alerts()
     update_outcomes(alert_rows, today_ny)
     logged = {(r["alert_date"], r["ticker"]) for r in alert_rows}
+    sent_today = {t for d, t in logged if d == today_ny.isoformat()}  # already on the phone from an earlier scan
     for r in market_hits + your_hits:
         seen = (today_ny.isoformat(), r["ticker"])
         if seen in logged:
@@ -751,6 +783,12 @@ def main():
         "so one news jump can't make an option look cheap."
     )
     md_lines.append("")
+    md_lines.append(
+        "Expiration = the one closest to 30 days out (20 to 45). If that one fails a check, the closest monthly "
+        "expiration in the same window is tried. Earnings unk = Y means no source gave the next earnings date: "
+        "check it before buying."
+    )
+    md_lines.append("")
     md_lines.append(record + " Full log: cheap_options_alerts.csv")
     md_lines.append("")
     md_lines.append(
@@ -760,13 +798,17 @@ def main():
     with open("screens/cheap_options.md", "w") as f:
         f.write("\n".join(md_lines) + "\n")
 
+    # Each ticker goes to the phone once a day, even when both of the day's scans find it
+    market_hits = [r for r in market_hits if r["ticker"] not in sent_today]
+    your_hits = [r for r in your_hits if r["ticker"] not in sent_today]
+
     test_ping = os.environ.get("TEST_PING") == "1"
     if not market_hits and not your_hits:
         if test_ping:
             market_hits = results_sorted[:5]
             prefix = "TEST "
         else:
-            print("Nothing unusually cheap today")
+            print("Nothing new that is unusually cheap")
             sys.exit(0)
     else:
         prefix = ""
