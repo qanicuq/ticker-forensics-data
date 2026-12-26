@@ -1,5 +1,5 @@
 # Ticker Forensics — Past Calls Report Card
-Made 2026-12-19.
+Made 2026-12-26.
 
 0 calls have 90-day results. Too early to judge — need at least 10 calls with 90-day results.
 
@@ -7,26 +7,32 @@ Made 2026-12-19.
 | Verdict | calls | scored at 90 days | average 90-day return | average SPY 90-day return | average vs SPY | % right | % hit target | % hit stop |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | BUY | 0 | 0 | — | — | — | — | — | — |
-| WATCH | 121 | 0 | — | — | — | n/a | 25.0% | 17.9% |
-| AVOID | 31 | 0 | — | — | — | — | — | — |
+| WATCH | 126 | 0 | — | — | — | n/a | 27.4% | 16.1% |
+| AVOID | 32 | 0 | — | — | — | — | — | — |
 
 ## Month by month
 | Month | calls | average 90-day return | average SPY 90-day return | average vs SPY | % right (BUY and AVOID only) |
 | --- | --- | --- | --- | --- | --- |
 | 2026-10 | 21 | — | — | — | — |
 | 2026-11 | 111 | — | — | — | — |
-| 2026-12 | 20 | — | — | — | — |
+| 2026-12 | 26 | — | — | — | — |
 
 ## Every call
 | date | ticker | verdict | confidence | start price | 30-day | 90-day | 180-day | vs SPY (90-day) | target/stop result | right? |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-19 | PLAB | WATCH | 65 | not yet | not yet | not yet | not yet | not yet | not yet | n/a |
-| 2026-12-18 | WM | WATCH | 70 | not yet | not yet | not yet | not yet | not yet | not yet | n/a |
-| 2026-12-18 | JBL | WATCH | 70 | not yet | not yet | not yet | not yet | not yet | not yet | n/a |
-| 2026-12-18 | LLY | WATCH | 65 | not yet | not yet | not yet | not yet | not yet | not yet | n/a |
-| 2026-12-18 | BB | WATCH | 40 | not yet | not yet | not yet | not yet | not yet | not yet | n/a |
-| 2026-12-18 | NKE | WATCH | 65 | not yet | not yet | not yet | not yet | not yet | not yet | n/a |
-| 2026-12-18 | BCC | WATCH | 55 | not yet | not yet | not yet | not yet | not yet | not yet | n/a |
+| 2026-12-23 | ELF | WATCH | 75 | 96.14 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-12-22 | CRSP | AVOID | 70 | 39.97 | not yet | not yet | not yet | not yet | n/a | — |
+| 2026-12-22 | KODK | WATCH | 35 | 10.69 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-12-21 | TNC | WATCH | 70 | 72.60 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-12-19 | PLAB | WATCH | 65 | 19.79 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-12-19 | BE | WATCH | 35 | 210.72 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-12-19 | TNC | WATCH | 70 | 71.82 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-12-18 | WM | WATCH | 70 | 235.42 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-12-18 | JBL | WATCH | 70 | 311.46 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-12-18 | LLY | WATCH | 65 | 1314.47 | not yet | not yet | not yet | not yet | hit target | n/a |
+| 2026-12-18 | BB | WATCH | 40 | 13.39 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-12-18 | NKE | WATCH | 65 | 32.39 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-12-18 | BCC | WATCH | 55 | 54.82 | not yet | not yet | not yet | not yet | neither yet | n/a |
 | 2026-12-15 | GENI | AVOID | 60 | 5.80 | not yet | not yet | not yet | not yet | n/a | — |
 | 2026-12-13 | DLR | WATCH | 40 | 159.66 | not yet | not yet | not yet | not yet | neither yet | n/a |
 | 2026-12-13 | WM | WATCH | 70 | 239.09 | not yet | not yet | not yet | not yet | neither yet | n/a |
@@ -37,7 +43,7 @@ Made 2026-12-19.
 | 2026-12-11 | OLN | WATCH | 70 | 13.81 | not yet | not yet | not yet | not yet | neither yet | n/a |
 | 2026-12-10 | IBRX | AVOID | 65 | 4.47 | not yet | not yet | not yet | not yet | n/a | — |
 | 2026-12-09 | NAT | WATCH | 75 | 6.90 | not yet | not yet | not yet | not yet | hit stop | n/a |
-| 2026-12-04 | NAT | WATCH | 65 | 6.82 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-12-04 | NAT | WATCH | 65 | 6.82 | not yet | not yet | not yet | not yet | hit target | n/a |
 | 2026-12-04 | BE | WATCH | 35 | 195.27 | not yet | not yet | not yet | not yet | neither yet | n/a |
 | 2026-12-04 | SHOE | WATCH | 70 | 10.07 | not yet | not yet | not yet | not yet | neither yet | n/a |
 | 2026-11-30 | SHOE | WATCH | 70 | 10.92 | not yet | not yet | not yet | not yet | neither yet | n/a |
@@ -52,12 +58,12 @@ Made 2026-12-19.
 | 2026-11-28 | IESC | WATCH | 35 | 191.25 | not yet | not yet | not yet | not yet | n/a | n/a |
 | 2026-11-28 | NET | AVOID | 55 | 331.75 | not yet | not yet | not yet | not yet | n/a | — |
 | 2026-11-28 | JBL | WATCH | 80 | 245.94 | not yet | not yet | not yet | not yet | hit target | n/a |
-| 2026-11-28 | JCI | WATCH | 75 | 139.77 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-11-28 | JCI | WATCH | 75 | 139.38 | not yet | not yet | not yet | not yet | neither yet | n/a |
 | 2026-11-28 | VECO | WATCH | 75 | 40.06 | not yet | not yet | not yet | not yet | hit target | n/a |
-| 2026-11-28 | EQIX | WATCH | 40 | 983.30 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-11-28 | EQIX | WATCH | 40 | 983.30 | not yet | not yet | not yet | not yet | hit target | n/a |
 | 2026-11-28 | DLR | WATCH | 35 | 162.84 | not yet | not yet | not yet | not yet | neither yet | n/a |
 | 2026-11-28 | WOLF | AVOID | 60 | 19.68 | not yet | not yet | not yet | not yet | n/a | — |
-| 2026-11-27 | IRM | WATCH | 40 | 104.11 | not yet | not yet | not yet | not yet | neither yet | n/a |
+| 2026-11-27 | IRM | WATCH | 40 | 104.11 | not yet | not yet | not yet | not yet | hit target | n/a |
 | 2026-11-27 | RLX | AVOID | 55 | 1.60 | not yet | not yet | not yet | not yet | n/a | — |
 | 2026-11-26 | ELF | WATCH | 75 | 112.98 | not yet | not yet | not yet | not yet | neither yet | n/a |
 | 2026-11-26 | IBM | WATCH | 60 | 248.08 | not yet | not yet | not yet | not yet | hit target | n/a |
@@ -68,19 +74,19 @@ Made 2026-12-19.
 | 2026-11-25 | SHOE | WATCH | 60 | 11.34 | not yet | not yet | not yet | not yet | neither yet | n/a |
 | 2026-11-25 | TSM | WATCH | 75 | 352.24 | not yet | not yet | not yet | not yet | neither yet | n/a |
 | 2026-11-25 | WM | WATCH | 80 | 245.53 | not yet | not yet | not yet | not yet | neither yet | n/a |
-| 2026-11-22 | VRT | WATCH | 35 | 186.25 | not yet | not yet | not yet | not yet | hit target | n/a |
-| 2026-11-22 | ETN | WATCH | 70 | 336.34 | not yet | not yet | not yet | not yet | hit target | n/a |
-| 2026-11-22 | TSM | WATCH | 75 | 362.47 | not yet | not yet | not yet | not yet | neither yet | n/a |
-| 2026-11-21 | FRO | WATCH | 70 | 44.31 | not yet | not yet | not yet | not yet | neither yet | n/a |
-| 2026-11-21 | RLX | WATCH | 55 | 1.55 | not yet | not yet | not yet | not yet | hit target | n/a |
-| 2026-11-21 | SMP | WATCH | 70 | 44.62 | not yet | not yet | not yet | not yet | neither yet | n/a |
-| 2026-11-21 | SPCX | WATCH | 35 | 133.35 | not yet | not yet | not yet | not yet | hit target | n/a |
-| 2026-11-20 | SD | AVOID | 80 | 11.71 | not yet | not yet | not yet | not yet | n/a | — |
-| 2026-11-19 | NBIS | AVOID | 45 | 81.31 | not yet | not yet | not yet | not yet | n/a | — |
-| 2026-11-19 | FMAO | WATCH | 55 | 34.84 | not yet | not yet | not yet | not yet | hit stop | n/a |
-| 2026-11-19 | NVDA | AVOID | 60 | 125.33 | not yet | not yet | not yet | not yet | n/a | — |
-| 2026-11-19 | NKE | WATCH | 65 | 32.57 | not yet | not yet | not yet | not yet | neither yet | n/a |
-| 2026-11-19 | HOPE | WATCH | 65 | 12.02 | not yet | not yet | not yet | not yet | hit stop | n/a |
+| 2026-11-22 | VRT | WATCH | 35 | 186.25 | -2.4% | not yet | not yet | not yet | hit target | n/a |
+| 2026-11-22 | ETN | WATCH | 70 | 336.34 | -2.1% | not yet | not yet | not yet | hit target | n/a |
+| 2026-11-22 | TSM | WATCH | 75 | 362.47 | -4.2% | not yet | not yet | not yet | neither yet | n/a |
+| 2026-11-21 | FRO | WATCH | 70 | 44.31 | 9.2% | not yet | not yet | not yet | neither yet | n/a |
+| 2026-11-21 | RLX | WATCH | 55 | 1.55 | 3.9% | not yet | not yet | not yet | hit target | n/a |
+| 2026-11-21 | SMP | WATCH | 70 | 44.62 | -10.7% | not yet | not yet | not yet | neither yet | n/a |
+| 2026-11-21 | SPCX | WATCH | 35 | 133.35 | 13.8% | not yet | not yet | not yet | hit target | n/a |
+| 2026-11-20 | SD | AVOID | 80 | 11.71 | -6.1% | not yet | not yet | not yet | n/a | — |
+| 2026-11-19 | NBIS | AVOID | 45 | 81.31 | 22.2% | not yet | not yet | not yet | n/a | — |
+| 2026-11-19 | FMAO | WATCH | 55 | 34.84 | -10.0% | not yet | not yet | not yet | hit stop | n/a |
+| 2026-11-19 | NVDA | AVOID | 60 | 125.33 | 12.9% | not yet | not yet | not yet | n/a | — |
+| 2026-11-19 | NKE | WATCH | 65 | 32.57 | -0.6% | not yet | not yet | not yet | neither yet | n/a |
+| 2026-11-19 | HOPE | WATCH | 65 | 12.02 | -11.1% | not yet | not yet | not yet | hit stop | n/a |
 | 2026-11-15 | WETH | AVOID | 40 | 0.82 | -3.5% | not yet | not yet | not yet | n/a | — |
 | 2026-11-14 | FRO | WATCH | 70 | 43.34 | -4.1% | not yet | not yet | not yet | hit target | n/a |
 | 2026-11-14 | NVDA | WATCH | 75 | 155.89 | -20.7% | not yet | not yet | not yet | neither yet | n/a |
@@ -114,7 +120,7 @@ Made 2026-12-19.
 | 2026-11-07 | NOK | WATCH | 60 | 8.18 | -5.3% | not yet | not yet | not yet | neither yet | n/a |
 | 2026-11-07 | RLX | WATCH | 50 | 1.59 | -2.5% | not yet | not yet | not yet | hit stop | n/a |
 | 2026-11-07 | RPM | WATCH | 60 | 106.38 | 0.9% | not yet | not yet | not yet | hit target | n/a |
-| 2026-11-07 | SPCX | WATCH | 35 | 142.07 | -9.8% | not yet | not yet | not yet | neither yet | n/a |
+| 2026-11-07 | SPCX | WATCH | 35 | 142.07 | -9.8% | not yet | not yet | not yet | hit target | n/a |
 | 2026-11-07 | WIT | WATCH | 60 | 2.14 | 3.7% | not yet | not yet | not yet | neither yet | n/a |
 | 2026-11-07 | BB | WATCH | 40 | 9.22 | 11.1% | not yet | not yet | not yet | hit target | n/a |
 | 2026-11-07 | IMXI | WATCH | 50 | 7.57 | -30.4% | not yet | not yet | not yet | neither yet | n/a |
@@ -146,7 +152,7 @@ Made 2026-12-19.
 | 2026-11-06 | NOK | WATCH | 65 | 8.18 | -5.3% | not yet | not yet | not yet | neither yet | n/a |
 | 2026-11-06 | RLX | WATCH | 50 | 1.59 | -2.5% | not yet | not yet | not yet | hit stop | n/a |
 | 2026-11-06 | RPM | WATCH | 60 | 106.38 | 0.9% | not yet | not yet | not yet | hit target | n/a |
-| 2026-11-06 | SPCX | WATCH | 30 | 142.07 | -9.8% | not yet | not yet | not yet | neither yet | n/a |
+| 2026-11-06 | SPCX | WATCH | 30 | 142.07 | -9.8% | not yet | not yet | not yet | hit target | n/a |
 | 2026-11-06 | WIT | WATCH | 55 | 2.14 | 3.7% | not yet | not yet | not yet | neither yet | n/a |
 | 2026-11-03 | BULL | AVOID | 60 | 5.39 | -23.6% | not yet | not yet | not yet | n/a | — |
 | 2026-11-03 | TNC | WATCH | 60 | 72.54 | 4.9% | not yet | not yet | not yet | hit target | n/a |
@@ -164,7 +170,7 @@ Made 2026-12-19.
 | 2026-10-29 | OGE | WATCH | 30 | 49.47 | 2.9% | not yet | not yet | not yet | neither yet | n/a |
 | 2026-10-28 | NFG | WATCH | 55 | 79.36 | -4.8% | not yet | not yet | not yet | hit stop | n/a |
 | 2026-10-28 | AVA | AVOID | 35 | 36.99 | 9.2% | not yet | not yet | not yet | n/a | — |
-| 2026-10-28 | POR | AVOID | 55 | 44.19 | 5.1% | not yet | not yet | not yet | n/a | — |
+| 2026-10-28 | POR | AVOID | 55 | 43.64 | 5.1% | not yet | not yet | not yet | n/a | — |
 | 2026-10-28 | EOSE | AVOID | 35 | 1.98 | -30.3% | not yet | not yet | not yet | n/a | — |
 | 2026-10-28 | DVN | WATCH | 45 | 50.77 | -16.3% | not yet | not yet | not yet | hit stop | n/a |
 | 2026-10-28 | OKE | WATCH | 30 | 94.76 | -7.4% | not yet | not yet | not yet | hit stop | n/a |
