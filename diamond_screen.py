@@ -113,6 +113,14 @@ CFFO = ["NetCashProvidedByUsedInOperatingActivities",
 DIVIDENDS = ["PaymentsOfDividendsCommonStock", "PaymentsOfDividends"]
 
 
+def revenue(facts):
+    """Yearly sales. "Revenues" can be a small side figure (VTSI fiscal 2025: $185,971 vs $22,402,188 of contract
+    revenue), so a year under half the contract line uses the contract line."""
+    contract = annual(facts, REVENUE[1:])
+    return {y: contract[y] if contract.get(y, 0) > 0 and v < 0.5 * contract[y] else v
+            for y, v in annual(facts, REVENUE).items()}
+
+
 def fundamentals(facts):
     """Everything the screen needs from one company's SEC facts, or a reason it was skipped."""
     ni = annual(facts, NET_INCOME)
@@ -158,7 +166,7 @@ def fundamentals(facts):
     preferred = at_or_zero(instants(facts, ["PreferredStockValue"]), ca_d)
 
     cf = annual(facts, CFFO)
-    rev = annual(facts, REVENUE)
+    rev = revenue(facts)
     last3 = years[-3:]
     cffo3 = [cf.get(y) for y in last3]
     div = annual(facts, DIVIDENDS)

@@ -549,6 +549,31 @@ def pe_basic_match(cc, sec_pe_basic, limit=5):
                                   "basis": "Yahoo's 12-month EPS matches SEC's basic EPS; the diluted P/E is higher "
                                            "because diluted EPS counts extra shares (convertible notes, options)"})
 
+def revenues_is_side_line(gaap):
+    """True when "Revenues" holds a small side figure in some filings, not total sales (VTSI Dec 30 2026: fiscal 2025
+    "Revenues" $185,971 vs contract revenue $22,402,188). Total sales can't be far below contract sales, so it counts
+    when "Revenues" is under half the contract line for any same period in the last ~2 years. Only if the contract
+    line is as up to date as "Revenues", so an out-of-date line is never picked."""
+    def newest_filed(tag):
+        out = {}
+        for e in gaap.get(tag, {}).get("units", {}).get("USD", []):
+            k = (e.get("start"), e["end"])
+            if k[0] and (k not in out or e["filed"] > out[k]["filed"]):
+                out[k] = e
+        return {k: e["val"] for k, e in out.items()}
+    total = newest_filed("Revenues")
+    if not total:
+        return False
+    newest = max(end for _, end in total)
+    for tag in ("RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax"):
+        contract = newest_filed(tag)
+        if not contract or max(end for _, end in contract) < newest:
+            continue
+        if any(contract[k] > 0 and v < 0.5 * contract[k] for k, v in total.items()
+               if k in contract and (pd.Timestamp(newest) - pd.Timestamp(k[1])).days <= 730):
+            return True
+    return False
+
 def pick_revenue_tag(gaap):
     tags = [  # "Revenues" (the income statement's total) wins a tie: the contract-revenue tag can leave out
         "Revenues",  # regulated, lease or hedging revenue (e.g. OGE, NFG), which made revenue look 6-29% off
@@ -556,6 +581,8 @@ def pick_revenue_tag(gaap):
         "RevenueFromContractWithCustomerIncludingAssessedTax",
         "SalesRevenueNet",
     ]
+    if revenues_is_side_line(gaap):
+        tags.remove("Revenues")
     present = [t for t in tags if t in gaap and "USD" in gaap[t]["units"]]
     if not present:
         return None
@@ -1109,6 +1136,8 @@ try:
     cur_unit = (report_currency(gaap_all, tags_map["revenue"]) or report_currency(gaap_all, tags_map["net_income"])) if gaap_all else None
     if gaap_all and cur_unit:
         _used = {}
+        if tax_name == "us-gaap" and revenues_is_side_line(gaap_all):
+            tags_map = {**tags_map, "revenue": [t for t in tags_map["revenue"] if t != "Revenues"]}
         packet["annual"] = {k: annual_series(gaap_all, tags, unit=cur_unit, used=_used, key=k) for k, tags in tags_map.items()}
         fcf_acq = {}
         for end, cfo in packet["annual"]["cfo"].items():
